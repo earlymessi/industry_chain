@@ -1,7 +1,7 @@
 import numpy as np
 from . import fuzzymax
 #需要关注GSI问题
-def S3_PLadjustment(G, GPT, GPN, GSI, GDTW, pallet):
+def S3_PLadjustment(G, GPT, GPN, GSI, GDTW, pallet, vehicle_available=None):
     """生产调度与时间调整
 
     Args:
@@ -29,6 +29,7 @@ def S3_PLadjustment(G, GPT, GPN, GSI, GDTW, pallet):
 
     # ========== 正向调整配送时间 ==========
     V, H = GSI.shape
+    available = np.zeros(V) if vehicle_available is None else np.asarray(vehicle_available, dtype=float)
     for i in range(R):
         # 查找对应的车辆和批次
         row, col = np.where(GSI == (i + 1))  # GSI是MATLAB式1-based索引
@@ -36,7 +37,7 @@ def S3_PLadjustment(G, GPT, GPN, GSI, GDTW, pallet):
         col = col[0]
 
         # 计算dep时间
-        dep = max(np.max(GFT[:, i]), GDTW['end'][i])
+        dep = max(np.max(GFT[:, i]), GDTW['end'][i], available[row])
 
         if col == 0:  # Python索引从0开始
             # 该车第一个批次
@@ -50,7 +51,8 @@ def S3_PLadjustment(G, GPT, GPN, GSI, GDTW, pallet):
             # 需要比较前一巡回环的结束时间
             prev_batch = GSI[row, col - 1] - 1  # 转换为Python索引
             prev_end = GDT['end'][prev_batch]
-            GDT['start'][i] = fuzzymax.fuzzymax([dep, dep, dep], prev_end)
+            departure = max(dep, float(np.max(prev_end)))
+            GDT['start'][i] = [departure] * 3
             GDT['end'][i] = [
                 GDT['start'][i][0] + GDTW['transport_time'][i][0],
                 GDT['start'][i][1] + GDTW['transport_time'][i][1],
@@ -75,7 +77,8 @@ def S3_PLadjustment(G, GPT, GPN, GSI, GDTW, pallet):
         for i in range(R):
             if i == 0:
                 adj1 = np.max(GPT[:, i])
-                dep = max(adj1, GDTW['start'][i])
+                vehicle = np.where(GSI == (i + 1))[0][0]
+                dep = max(adj1, GDTW['start'][i], available[vehicle])
 
                 if i != R - 1:
                     dep1 = np.full(PNumber, dep)
@@ -98,7 +101,7 @@ def S3_PLadjustment(G, GPT, GPN, GSI, GDTW, pallet):
                 adj1 = np.max(GFT[:, i - 1] + GPT[:, i])
 
                 if col == 0:
-                    dep = max(adj1, GDTW['start'][i])
+                    dep = max(adj1, GDTW['start'][i], available[row])
                     if i != R - 1:
                         dep1 = np.full(PNumber, dep)
                         GFT[:, i] = np.min(np.column_stack((dep1, GST[:, i + 1])), axis=1)
@@ -113,10 +116,11 @@ def S3_PLadjustment(G, GPT, GPN, GSI, GDTW, pallet):
                         dep + GDTW['transport_time'][i][2]
                     ]
                 else:
-                    dep = max(adj1, GDTW['start'][i])
+                    dep = max(adj1, GDTW['start'][i], available[row])
                     prev_batch = GSI[row, col - 1] - 1
                     prev_end = GDT['end'][prev_batch]
-                    GDT['start'][i] = fuzzymax.fuzzymax([dep, dep, dep], prev_end)
+                    departure = max(dep, float(np.max(prev_end)))
+                    GDT['start'][i] = [departure] * 3
                     GDT['end'][i] = [
                         GDT['start'][i][0] + GDTW['transport_time'][i][0],
                         GDT['start'][i][1] + GDTW['transport_time'][i][1],

@@ -1,5 +1,6 @@
 import { api } from '../api/client'
 import { useResultsStore } from '../stores/useResultsStore'
+import { context, originOf } from './businessTime'
 import {
   buildImpactSummaryPayload,
   hydrateImpactFromSources,
@@ -74,6 +75,7 @@ export function solverDisplayName(order, solverId, results = null) {
 export function hydrateResultsStoreFromPlan(order, store = useResultsStore()) {
   const results = scheduleResultsFromPlan(order)
   if (!results) return false
+  store.setTimeContext?.(order)
   store.setResults(results)
   store.currentPlanId = order.id || order._id || ''
   store.currentPlanName = order.plan_name || ''
@@ -201,6 +203,7 @@ export async function persistScheduleWithHitl(planId, results, extras = {}) {
 
 /** localStorage 键：从数据中心导入时携带排程快照 */
 export function stashPlanLoadPayload(order) {
+  localStorage.setItem('aps_load_time_context', JSON.stringify({ origin_at:originOf(order),time_unit:order.time_unit || 'hours' }))
   localStorage.setItem('aps_load_data', JSON.stringify(order.jobs || []))
   localStorage.setItem('aps_load_id', order.id || '')
   localStorage.setItem('aps_load_plan_name', order.plan_name || '')
@@ -218,6 +221,8 @@ export function stashPlanLoadPayload(order) {
 }
 
 export function consumeApsLoadSchedule(store = useResultsStore()) {
+  const timeRaw = localStorage.getItem('aps_load_time_context')
+  if (timeRaw) { try { store.setTimeContext?.(JSON.parse(timeRaw)) } catch {} }
   const raw = localStorage.getItem('aps_load_schedule_results')
   if (!raw) return false
   try {
@@ -240,6 +245,7 @@ export function consumeApsLoadSchedule(store = useResultsStore()) {
 }
 
 export function clearApsLoadScheduleKeys() {
+  localStorage.removeItem('aps_load_time_context')
   localStorage.removeItem('aps_load_schedule_results')
   localStorage.removeItem('aps_load_interpretation')
 }
@@ -274,6 +280,8 @@ export function stashScheduleResultsForReports(payload) {
         plan_name: payload.plan_name || '',
         jobs: payload.jobs || [],
         interpretation: payload.interpretation || null,
+        origin_at: payload.shared_origin_at || payload.origin_at || context.origin,
+        time_unit: payload.time_unit || 'hours',
         ts: Date.now(),
       })
     )
@@ -290,6 +298,7 @@ export function consumeReportsScheduleFromSession(store = useResultsStore()) {
     const payload = JSON.parse(raw)
     const results = normalizeScheduleResults(payload?.schedule_results)
     if (!isValidScheduleResults(results)) return false
+    store.setTimeContext?.(payload)
     store.setResults(results)
     if (payload.plan_id) store.currentPlanId = payload.plan_id
     if (payload.plan_name) store.currentPlanName = payload.plan_name

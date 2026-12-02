@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import itertools
 import random
+import heapq
 from collections import defaultdict
 
 from .models import material_key, timing
@@ -39,13 +40,29 @@ def _material_ready(task, resource_id, earliest, inventory, ledger):
         requirements[material_key(line, resource_id)] += float(line["quantity"])
     if not requirements:
         return earliest
+    # Each query must protect future reservations. Build suffix minima once,
+    # instead of summing the entire ledger again for every future instant.
+    from bisect import bisect_right
+    balances = {}
+    for key in requirements:
+        grouped = defaultdict(float)
+        for at, quantity in ledger[key]:
+            grouped[at] += quantity
+        times = sorted(grouped)
+        values = [float(inventory.get(key, 0))]
+        for at in times:
+            values.append(values[-1] + grouped[at])
+        suffix = values[:]
+        for i in range(len(suffix) - 2, -1, -1):
+            suffix[i] = min(suffix[i], suffix[i + 1])
+        balances[key] = times, suffix
     points = sorted({earliest} | {t for key in requirements for t, q in ledger[key] if q > 0 and t >= earliest})
     for candidate in points:
         valid = True
         for key, needed in requirements.items():
             # Protect already allocated future consumption, too.
-            later = sorted({candidate} | {t for t, _ in ledger[key] if t >= candidate})
-            if any(inventory.get(key, 0) + sum(q for t, q in ledger[key] if t <= at + 1e-7) < needed - 1e-7 for at in later):
+            times, suffix = balances[key]
+            if suffix[bisect_right(times, candidate)] < needed - 1e-7:
                 valid = False
                 break
         if valid:
@@ -198,7 +215,7 @@ def metrics(state: dict, slots: list) -> dict:
             "cost_note": "尚未导入完整成本口径，不以零成本宣称经济最优"}
 
 
-def schedule(state: dict, now: float, policy: str = "original", *, rank: dict | None = None, routes: list | None = None, preferences: dict | None = None, assembly_policy: str | None = None) -> dict:
+def schedule(state: dict, now: float, policy: str = "original", *, rank: dict | None = None, routes: list | None = None, preferences: dict | None = None, assembly_policy: str | None = None, fixed_slots=()) -> dict:
     plan = state["plan"]
     tasks = {t["id"]: t for t in plan["tasks"]}
     dues = {o["id"]: o.get("due_at") or float('inf') for o in plan["orders"]}
@@ -206,6 +223,11 @@ def schedule(state: dict, now: float, policy: str = "original", *, rank: dict | 
     scope = choose_scope(state, now)
     frozen = {tid: copy.deepcopy(row) for tid, row in old.items()
               if policy != "original" and row["start_at"] >= scope["to_at"] and state["tasks"][tid]["status"] == "pending"}
+    for row in fixed_slots:
+        tid=row['task_id']
+        if tid not in tasks or row['resource_id'] not in state['resources']:
+            raise Infeasible('已发布排程引用不存在的任务或资源')
+        frozen[tid]={**copy.deepcopy(row),'source_frozen':True}
     routes = copy.deepcopy(routes if routes is not None else route_configuration(state, policy))
     previous_routes = {r["id"]: r for r in state.get("routes", [])}
     routes = [copy.deepcopy(previous_routes[r["id"]]) if r["loading_task"] in frozen and r["id"] in previous_routes else r for r in routes]
@@ -220,7 +242,7 @@ def schedule(state: dict, now: float, policy: str = "original", *, rank: dict | 
     pending = {tid for tid, p in state["tasks"].items() if p["status"] != "completed" and tid not in frozen}
     slots, assumptions = [], []
     for tid, row in frozen.items():
-        row["horizon_frozen"] = True
+        if not row.get('source_frozen'):row["horizon_frozen"] = True
         mid = row["resource_id"]
         bookings[mid].append((row["start_at"], row["end_at"]))
         for line in tasks[tid].get("inputs", []):
@@ -232,26 +254,36 @@ def schedule(state: dict, now: float, policy: str = "original", *, rank: dict | 
     for r in state["resources"].values():
         if not r["available"]:
             assumptions.append({"resource_id": r["id"], "expected_recovery_at": r.get("expected_recovery_at"), "note": "预计恢复不自动改变实际可用状态"})
+    task_order = {tid: i for i, tid in enumerate(tasks)}
+    def priority(tid):
+        t = tasks[tid]
+        if state["tasks"][tid]["status"] == "running":
+            return (-1, 0, tid)
+        if policy == "original":
+            return (0, old.get(tid, {}).get("start_at", t["release_at"]), task_order[tid])
+        if t["kind"] == "production" and tid in rank:
+            return (0, rank[tid], tid)
+        if t["kind"] == "assembly" and assembly_policy == "original":
+            return (0, old.get(tid, {}).get("start_at", t["release_at"]), tid)
+        if t["kind"] == "assembly" and assembly_policy == "spt":
+            return (0, min(sum(timing(t, a["resource_id"], state["tasks"][tid])) for a in t["alternatives"]), tid)
+        if policy == "spt":
+            return (0, min(sum(timing(t, a["resource_id"], state["tasks"][tid])) for a in t["alternatives"]), tid)
+        return (0, dues.get(t.get("order_id"), float("inf")), tid)
+    # Priorities do not change during a schedule. Only revisit successors when
+    # a predecessor finishes; scanning every task at every dispatch was cubic.
+    successors, unresolved = defaultdict(list), {}
+    for tid in pending:
+        dependencies = set(tasks[tid].get("predecessors", []) + extra[tid]) - done.keys()
+        unresolved[tid] = len(dependencies)
+        for dependency in dependencies:
+            successors[dependency].append(tid)
+    ready = [(priority(tid), tid) for tid in pending if not unresolved[tid]]
+    heapq.heapify(ready)
     while pending:
-        ready = [tid for tid in pending if all(d in done for d in tasks[tid].get("predecessors", []) + extra[tid])]
         if not ready:
             raise Infeasible("前置/车辆行程没有可推进任务")
-        def priority(tid):
-            t = tasks[tid]
-            if state["tasks"][tid]["status"] == "running":
-                return (-1, 0, tid)
-            if policy == "original":
-                return (0, old.get(tid, {}).get("start_at", t["release_at"]), list(tasks).index(tid))
-            if t["kind"] == "production" and tid in rank:
-                return (0, rank[tid], tid)
-            if t["kind"] == "assembly" and assembly_policy == "original":
-                return (0, old.get(tid, {}).get("start_at", t["release_at"]), tid)
-            if t["kind"] == "assembly" and assembly_policy == "spt":
-                return (0, min(sum(timing(t, a["resource_id"], state["tasks"][tid])) for a in t["alternatives"]), tid)
-            if policy == "spt":
-                return (0, min(sum(timing(t, a["resource_id"], state["tasks"][tid])) for a in t["alternatives"]), tid)
-            return (0, dues.get(t.get("order_id"), float("inf")), tid)
-        tid = min(ready, key=priority)
+        _, tid = heapq.heappop(ready)
         t, progress = tasks[tid], state["tasks"][tid]
         earliest = max(now, t["release_at"], max((done[d] + t.get("transfer_seconds", 0) for d in t.get("predecessors", [])), default=now), max((done[d] for d in extra[tid]), default=now))
         if policy == "original" and tid in old:
@@ -323,6 +355,10 @@ def schedule(state: dict, now: float, policy: str = "original", *, rank: dict | 
             ledger[material_key(line, mid)].append((end, float(line["quantity"])))
         done[tid] = end
         pending.remove(tid)
+        for successor in successors[tid]:
+            unresolved[successor] -= 1
+            if not unresolved[successor]:
+                heapq.heappush(ready, (priority(successor), successor))
         slots.append(row)
     result = {"policy": policy, "assembly_policy": assembly_policy, "rank": rank, "routes": routes, "schedule": slots, "assumptions": assumptions, "generated_at": now,
               "input_version": state["version"], "constraint_version": state["constraint_version"], "scope": scope}

@@ -53,6 +53,8 @@ export function createMachineGroup() {
   group.add(
     part(new THREE.BoxGeometry(4.2, 2.8, 3.6), MAT.machineBody(), [0, 6.8, 4.2], null, 'spindle'),
   )
+  group.add(part(new THREE.CylinderGeometry(.65,.35,1.8,12),MAT.machineTable(),[0,4.5,4.2],null,'cutter'))
+  group.add(part(new THREE.BoxGeometry(3,.7,2.5),MAT.agvDeck(),[0,3.7,4.2],null,'workpiece'))
   group.add(
     part(new THREE.BoxGeometry(0.9, 4.2, 2.8), MAT.machinePanel(), [5.2, 5.2, 0], null, 'panel'),
   )
@@ -165,20 +167,27 @@ export function createAgvGroup() {
 export function updateAgvGroup(group, item) {
   const busy = item.status === 'busy' || item.status === 'moving'
   const beacon = group.getObjectByName('beacon')
+  const cargo=group.getObjectByName('cargo');if(cargo)cargo.visible=Boolean(item.loaded)
+  const lift=item.kind==='loading'?Math.sin(Number(item.phaseProgress||0)*Math.PI/2):item.kind==='unloading'?Math.cos(Number(item.phaseProgress||0)*Math.PI/2):item.loaded?1:0
+  const deck=group.getObjectByName('deck');if(deck)deck.position.y=1.45+lift*.7
+  if(cargo){cargo.position.y=2.55+lift*.7;cargo.scale.setScalar(item.kind==='loading'?Math.max(.05,Number(item.phaseProgress||0)):item.kind==='unloading'?Math.max(.05,1-Number(item.phaseProgress||0)):1)}
+  const chassis=group.getObjectByName('chassis');if(chassis?.material)chassis.material.color.setHex(item.loaded?0xffa726:0x54a9cd)
+  for(let i=0;i<4;i++){const wheel=group.getObjectByName(`wheel${i}`);if(wheel)wheel.rotation.x=Number(item.distance||0)/.55}
   if (beacon?.material) {
     beacon.material.emissiveIntensity = busy ? 0.9 : 0.35
     beacon.material.emissive.setHex(busy ? 0xff6d00 : 0xffab00)
   }
   group.userData.kind = 'a'
   group.userData.id = item.id
-  group.userData.label = `AGV ${item.id} · ${item.status || 'idle'}`
+  group.userData.label = `AGV ${item.id} · ${item.status==='loading'?'装载中':item.status==='unloading'?'卸货中':item.moving?(item.loaded?'载货行驶':'空驶取货'):'待命'}${item.job_name?' · '+item.job_name:''}`
 }
 
 export function createStaffGroup() {
   const group = new THREE.Group()
   group.name = 'staff'
 
-  group.add(part(new THREE.BoxGeometry(1.6, 2.2, 1), MAT.staffBody(), [0, 2.5, 0], null, 'legs'))
+  group.add(part(new THREE.BoxGeometry(.65,2.2,.85),MAT.staffBody(),[-.5,2.5,0],null,'legL'))
+  group.add(part(new THREE.BoxGeometry(.65,2.2,.85),MAT.staffBody(),[.5,2.5,0],null,'legR'))
   group.add(part(new THREE.BoxGeometry(2.2, 2.6, 1.2), MAT.staffVest(), [0, 4.6, 0], null, 'torso'))
   group.add(part(new THREE.SphereGeometry(0.75, 12, 12), MAT.staffSkin(), [0, 6.5, 0], null, 'head'))
   group.add(
@@ -218,6 +227,9 @@ export function createStaffGroup() {
 }
 
 export function updateStaffGroup(group, item) {
+  group.userData.working=item.status==='working'
+  const phase=Number(item.distance||0)*1.8,swing=item.moving?Math.sin(phase)*.5:0
+  for(const [name,value] of [['legL',swing],['legR',-swing],['armL',-swing],['armR',swing]]){const mesh=group.getObjectByName(name);if(mesh)mesh.rotation.x=value}
   group.userData.kind = 's'
   group.userData.id = item.id
   const skills = (item.skills || []).join('/')
@@ -226,7 +238,7 @@ export function updateStaffGroup(group, item) {
 }
 
 function buildMachineLabel(item) {
-  const status = item.status === 'running' ? '运行中' : '空闲'
+  const status = item.status === 'running' ? '加工中' : item.status==='transfer'?'等待入站转运':'空闲'
   const job = item.current_job ? ` · ${item.current_job}` : ''
   return `M${item.id} · ${status}${job}`
 }
@@ -238,6 +250,7 @@ export function disposeObject3D(obj) {
     if (Array.isArray(child.material)) {
       child.material.forEach((m) => m.dispose())
     } else {
+      child.material?.map?.dispose()
       child.material?.dispose()
     }
   })

@@ -53,6 +53,8 @@ def advance(state: dict, target: float) -> tuple[dict, list]:
     state.pop("clock_warning", None)
     tasks = {t["id"]: t for t in state["plan"]["tasks"]}
     rows = {s["task_id"]: s for s in state["schedule"]}
+    unfinished={tid:None for tid,p in state['tasks'].items() if p['status']!='completed'}
+    active_rows={tid:row for tid,row in sorted(rows.items(),key=lambda x:(x[1]['start_at'],x[0])) if tid in unfinished}
     log = []
     def record(kind, tid, at, **extra):
         log.append({"type": kind, "target_id": tid, "occurred_at": at, "source": "standard_execution", **extra})
@@ -63,9 +65,12 @@ def advance(state: dict, target: float) -> tuple[dict, list]:
                 state["inventory"][key] = state["inventory"].get(key, 0) + supply["quantity"]
                 state["received_supplies"].append(supply["id"])
                 record("supply_received", supply["id"], at, quantity=supply["quantity"])
-        for tid, p in state["tasks"].items():
+        for tid in list(unfinished):
+            p=state['tasks'][tid]
             if p["status"] == "running" and _remaining(tasks[tid], p) <= EPS:
                 p["status"], p["actual_end_at"] = "completed", at
+                unfinished.pop(tid,None)
+                active_rows.pop(tid,None)
                 if p["segments"]:
                     p["segments"][-1]["end_at"] = at
                 for line in tasks[tid].get("outputs", []):
@@ -80,7 +85,7 @@ def advance(state: dict, target: float) -> tuple[dict, list]:
                     p["segments"][-1]["end_at"] = at
                 record("task_paused", tid, at, reason="资源不可用或班次结束")
         occupied = {p["resource_id"] for p in state["tasks"].values() if p["status"] == "running"}
-        for tid, row in sorted(rows.items(), key=lambda x: (x[1]["start_at"], x[0])):
+        for tid,row in active_rows.items():
             p, t = state["tasks"][tid], tasks[tid]
             if p["status"] not in {"pending", "paused", "blocked"}:
                 continue
@@ -145,7 +150,8 @@ def advance(state: dict, target: float) -> tuple[dict, list]:
         if cursor >= target - EPS:
             break
         future = [target]
-        for tid, p in state["tasks"].items():
+        for tid in unfinished:
+            p=state['tasks'][tid]
             if p["status"] == "running":
                 future.append(cursor + max(EPS, _remaining(tasks[tid], p)))
             if p["status"] != "completed":
@@ -162,7 +168,8 @@ def advance(state: dict, target: float) -> tuple[dict, list]:
         future.extend(s["available_at"] for s in state["plan"]["supplies"] if s["id"] not in state["received_supplies"] and s["available_at"] > cursor + EPS)
         nxt = min(future)
         elapsed = nxt - cursor
-        for tid, p in state["tasks"].items():
+        for tid in unfinished:
+            p=state['tasks'][tid]
             if p["status"] == "running":
                 _consume_work(tasks[tid], p, elapsed, at=cursor)
         cursor = nxt

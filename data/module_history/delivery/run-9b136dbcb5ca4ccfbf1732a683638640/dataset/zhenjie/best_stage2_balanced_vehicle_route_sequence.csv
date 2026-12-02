@@ -1,0 +1,2 @@
+﻿scheme,day,route_id,vehicle_id,start_depot,end_depot,start_time_min,end_time_min,start_time_clock,end_time_clock,customer_seq_internal,customer_seq_cust_id
+Stage2_Balanced,2,0,1,0,0,0,546.3342413680989,08:00,17:06,"[1, 0]","[2, 1]"

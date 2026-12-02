@@ -3,6 +3,22 @@ import numpy as np
 from . import fuzzyEx
 from . import Fuzzypenaltytime
 from . import fuzzycom_min
+
+
+def departure_candidates(nodes, timewindows, timespan, X):
+    """Include every triangular arrival breakpoint, in native hours.
+
+    Using only mean travel times (rounded to six minutes) can skip an entire
+    interval of zero-penalty departures even when delivery windows are wide.
+    """
+    offset = np.zeros(3)
+    candidates = [0.0]
+    for index, node in enumerate(nodes):
+        offset += np.asarray(X[node] if index == 0 else timespan[nodes[index-1], node], dtype=float)
+        candidates.extend(timewindows[node, 0] - offset)
+        candidates.extend(timewindows[node, 1] - offset)
+    return np.unique(np.maximum(0.0, candidates))
+
 def S2_besttime(G, timewindows, timespan, X,occupy,Re,Rd):
     """
     计算最佳配送时间区间并优化批次顺序
@@ -72,9 +88,7 @@ def S2_besttime(G, timewindows, timespan, X,occupy,Re,Rd):
                 # ========== 时间数据处理 ==========
                 # 提取并处理时间节点
                 time_matrix = np.array(M[1:])
-                time_points = np.round(time_matrix.flatten(), 1)
-                time_points = np.unique(time_points)
-                time_points[time_points < 0] = 0  # 时间不早于0
+                time_points = departure_candidates(G[v][h], timewindows, timespan, X)
 
                 # time_points.sort()
                 edtc =np.inf*np.ones((time_points.shape[0],3))
@@ -98,6 +112,7 @@ def S2_besttime(G, timewindows, timespan, X,occupy,Re,Rd):
                     # elif current_penalty == min_penalty:
                     #     best_times.append(t)
                 #最小值索引
+                edtc[np.abs(edtc) < 1e-7] = 0.0
                 mini =fuzzycom_min.fuzzycom_min(edtc)#
                 mini=np.array(mini,dtype=int)
                 #最佳出发时间

@@ -28,14 +28,20 @@ def _load_dotenv() -> None:
     try:
         from dotenv import load_dotenv
 
-        load_dotenv(env_path, override=True)
+        load_dotenv(env_path, override=os.getenv('METAFORGE_ENV_OVERRIDE', '1') != '0')
     except ImportError:
         pass
 
 
 _load_dotenv()
 
+from metaforge.data_foundation.managed_mongo import ensure_from_env
+ensure_from_env()
+
 import uvicorn
+
+def _business_time_script():
+    return FileResponse(_REPO_ROOT / 'frontend/src/utils/businessTimeCore.js', media_type='text/javascript', headers={'Cache-Control':'no-cache'})
 import math
 import time
 import asyncio
@@ -46,9 +52,9 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.wsgi import WSGIMiddleware
-from pydantic import BaseModel, Field
-from typing import List, Optional, Dict, Any
-from datetime import datetime
+from pydantic import BaseModel, Field, field_validator
+from typing import List, Optional, Dict, Any, Literal
+from datetime import datetime, timezone, timedelta
 from bson import ObjectId
 from contextlib import asynccontextmanager
 
@@ -87,7 +93,6 @@ db = get_database(client, MONGO_DB_NAME)  # 数据库名
 
 # 定义所有集合 (确保在 lifespan 之前定义)
 orders_collection = db.work_orders
-routing_templates_collection = db.routing_templates
 schedule_tasks_collection = db.schedule_tasks
 maintenance_collection = db.maintenance_orders
 
@@ -246,12 +251,21 @@ def _call_masa_qmix(method: str, path: str, **kwargs):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     print("[Lifespan] 系统启动序列开始...")
+    app.state.data_foundation.open()
+    from metaforge.data_foundation.runtime import configure as configure_foundation
+    configure_foundation(app.state.data_foundation)
     try:
         await ping_mongodb(client)
-        print(f"[OK] MongoDB 已连接: url={MONGO_URL}, db={MONGO_DB_NAME}")
+        print(f"[OK] MongoDB 已连接: db={MONGO_DB_NAME}")
     except Exception as e:
-        print(f"[ERR] MongoDB 连接失败: url={MONGO_URL}, db={MONGO_DB_NAME}, err={e}")
+        print(f"[ERR] MongoDB 连接失败: db={MONGO_DB_NAME}, error={type(e).__name__}")
         raise
+
+    if app.state.data_foundation.config.mode == 'unified':
+        from metaforge.services.assembly_history import migrate as migrate_assembly_history
+        from metaforge.operations.history import DIRECTORY
+        migration = await asyncio.to_thread(migrate_assembly_history, app.state.data_foundation.db, DIRECTORY)
+        print(f"[OK] 组装数据中心已接入统一库: {migration['total']} 份结果")
 
     from metaforge.tools.load_all import load_all_tools
 
@@ -273,7 +287,7 @@ async def lifespan(app: FastAPI):
     if session_store_mode() == "mongo":
         from pymongo import MongoClient
 
-        sync_client = MongoClient(MONGO_URL)
+        sync_client = app.state.data_foundation.client
         sync_db = sync_client[MONGO_DB_NAME]
         sessions_coll = sync_db["orchestrator_sessions"]
         hitl_coll = sync_db["hitl_pending"]
@@ -297,7 +311,7 @@ async def lifespan(app: FastAPI):
             from pymongo import MongoClient
 
             try:
-                sync_client = MongoClient(MONGO_URL)
+                sync_client = app.state.data_foundation.client
                 configure_plan_store(sync_client[MONGO_DB_NAME]["work_orders"])
                 print("[OK] 计划库 Tool 已绑定 MongoDB work_orders")
             except Exception as pe:
@@ -322,7 +336,8 @@ async def lifespan(app: FastAPI):
     # --- B. 初始化员工 (Staff) ---
     try:
         s_count = await staff_collection.count_documents({})
-        if s_count == 0:
+        staff_seeded = await db.system_settings.find_one({'_id':'staff_initialized'})
+        if s_count == 0 and not staff_seeded:
             print("[Lifespan] 初始化员工花名册...")
             default_staff = [
                 {"id": 1, "name": "张三", "role": "组长", "skills": ["管理", "数控"], "shift": "早班", "level": "L3", "is_active": True},
@@ -351,6 +366,7 @@ async def lifespan(app: FastAPI):
                     {"id": sid, "skills": {"$exists": False}},
                     {"$set": patch},
                 )
+        await db.system_settings.update_one({'_id':'staff_initialized'}, {'$set':{'done':True}}, upsert=True)
     except Exception as e:
         print(f"[WARN] 员工初始化失败: {e}")
 
@@ -410,10 +426,23 @@ async def lifespan(app: FastAPI):
         print(f"[WARN] RAG 预热/Streamlit 启动失败: {e}")
 
     await app.state.operations.start()
+    await app.state.data_foundation.start_background()
     try:
         yield
     finally:
-        await app.state.operations.stop()
+        try:
+            await app.state.data_foundation.stop_background()
+            await app.state.operations.stop()
+        finally:
+            # These legacy globals share the managed synchronous client.
+            # Detach them before closing it, including repeated ASGI lifespans.
+            from metaforge.orchestrator import session_mongo
+            from metaforge.services import persist_store_mongo
+            session_mongo.configure(None)
+            persist_store_mongo.configure(None)
+            configure_plan_store(None)
+            app.state.data_foundation.close()
+            configure_foundation(None)
 
     # ----------------------
     # 4. 关闭逻辑 (Shutdown)
@@ -433,6 +462,15 @@ async def lifespan(app: FastAPI):
 # 3. 实例化 FastAPI
 # ==========================================
 app = FastAPI(lifespan=lifespan)
+app.add_api_route('/shared/business-time.js', _business_time_script, methods=['GET'], include_in_schema=False)
+
+from metaforge.data_foundation.config import FoundationConfig
+from metaforge.data_foundation.service import FoundationService
+from metaforge.data_foundation.api import create_router as create_foundation_router
+
+_foundation_config = FoundationConfig.from_env()
+app.state.data_foundation = FoundationService(_foundation_config, _foundation_config.sync_client())
+app.include_router(create_foundation_router(app.state.data_foundation))
 
 from metaforge.operations.api import install as install_operations
 def _operations_assembly_read(path):
@@ -446,6 +484,59 @@ def _operations_assembly_read(path):
     return json.loads(response.body.decode('utf-8'))
 
 install_operations(app, db, assembly_reader=_operations_assembly_read)
+from metaforge.services.order_flow_api import install as install_order_flow
+install_order_flow(app)
+
+async def _foundation_plan_loader(prepared_id, command_id=None):
+    from metaforge.data_foundation.execution import prepared_plan
+    from metaforge.data_foundation.errors import FoundationError
+    from metaforge.operations.service import Conflict
+    try:
+        return await asyncio.to_thread(prepared_plan, app.state.data_foundation, prepared_id, command_id)
+    except FoundationError as exc:
+        if exc.status == 409:
+            raise Conflict(str(exc)) from exc
+        raise
+
+async def _foundation_reload(seed, start, command_id):
+    from metaforge.data_foundation.execution import prepare_run, prepared_plan
+    from metaforge.data_foundation.domain import RunPrepare
+    from datetime import timezone
+    command = RunPrepare(request_id='reload_' + command_id, reason='重新加载已确认基线',
+        dataset_id=seed['foundation_origin_dataset'], baseline_id=seed['baseline_id'],
+        start_at=datetime.fromtimestamp(start, timezone.utc))
+    result = await asyncio.to_thread(prepare_run, app.state.data_foundation, command, 'local_operator', replay_historical=True)
+    return await asyncio.to_thread(prepared_plan, app.state.data_foundation, result['prepared_id'])
+
+async def _foundation_project(state, head):
+    if state and state['plan'].get('source') == 'data_foundation':
+        from metaforge.data_foundation.execution import project_snapshot
+        await asyncio.to_thread(project_snapshot, app.state.data_foundation, state, head)
+
+app.state.operations.foundation_loader = _foundation_plan_loader
+app.state.operations.foundation_reloader = _foundation_reload
+app.state.operations.snapshot_projector = _foundation_project
+
+async def _foundation_source_status(plan):
+    def load():
+        f = app.state.data_foundation
+        if plan.get('shared_program_id'):
+            from metaforge.services.order_flow import current
+            latest=current(f)
+            changed=not latest or latest.get('status')!='ready' or latest.get('_id')!=plan['shared_program_id'] or latest.get('revision')!=plan.get('shared_revision')
+            return {'status':'changed' if changed else 'synced','has_updates':changed,'name':plan['name'],
+                'message':'订单计划已更新' if changed else '各环节使用同一批订单计划'}
+        baseline = f.workflow.get('baselines', plan['foundation_origin_dataset'], plan['baseline_id'])
+        latest = f.workflow.snapshot(plan['foundation_origin_dataset'], baseline['chain_id'])
+        changed = latest['source_hash'] != baseline['source_hash'] or any(
+            f.workflow.native_source_changed(f.workflow.get('plan_revisions', plan['foundation_origin_dataset'], key).get('native_source'))
+            for key in baseline['published'].values())
+        return {'status': 'changed' if changed else 'synced', 'has_updates': changed,
+            'name': baseline['name'], 'message': '前序业务链有更新，需统一复核；当前执行事实保留' if changed else '全链基线版本一致',
+            'baseline_id': baseline['_id'], 'source_versions': baseline['published']}
+    return await asyncio.to_thread(load)
+
+app.state.operations.foundation_status = _foundation_source_status
 
 # 托管前端构建产物：/assets/*
 dist_assets_dir = BASE_DIR / "templates" / "dist" / "assets"
@@ -483,14 +574,18 @@ class BomLine(BaseModel):
 
 
 class TaskData(BaseModel):
+    duration_input_mode: Optional[Literal['manual','parameters']] = None
+    operation_id: Optional[str] = None
     machine_id: Optional[int] = None
     machine_options: Optional[List[int]] = None
     machine_group: Optional[str] = None
-    duration: int = 1
+    duration: float = Field(default=1, gt=0)
     name: Optional[str] = None
     quantity: Optional[int] = None
     setup_time: Optional[float] = None
     unit_time: Optional[float] = None
+    agv_time: float = Field(default=0, ge=0, allow_inf_nan=False)
+    agv_time_source: Literal['route', 'manual'] = 'route'
 
 
 class JobData(BaseModel):
@@ -502,24 +597,32 @@ class JobData(BaseModel):
     bom: Optional[List[BomLine]] = None
     tasks: List[TaskData]
     job_id: Optional[str] = None
-
-
-class RoutingTemplateSchema(BaseModel):
-    name: str
-    description: Optional[str] = None
-    tasks: List[TaskData]
-    created_at: datetime = Field(default_factory=datetime.now)
+    work_order_id: Optional[str] = None
+    output_material_id: Optional[str] = None
+    factory_id: Optional[str] = None
+    spec: Optional[str] = None
+    uom: Optional[str] = None
 
 
 from metaforge.agent.scheduling_agent import SchedulingAgent, STRATEGY_TEMPLATES
 
 
 # 更新数据库存储模型，支持保存排程结果和图片
+from metaforge.services.business_time import default_plan_origin, aware_origin
+
 class WorkOrderSchema(BaseModel):
     plan_name: str
     jobs: List[JobData] = []
     created_at: datetime = Field(default_factory=datetime.now)
     status: str = "pending"
+    # Compatibility algorithms use hours; all user inputs are converted from minutes.
+    time_unit: Literal['hours'] = 'hours'
+    time_origin_at: datetime = Field(default_factory=default_plan_origin)
+
+    @field_validator('time_origin_at')
+    @classmethod
+    def time_origin(cls, value):
+        return aware_origin(value)
 
     # 新增字段：允许存储排程算法的计算结果
     schedule_result: Optional[Dict[str, Any]] = None
@@ -529,6 +632,7 @@ class WorkOrderSchema(BaseModel):
 
 
 class CompareRequest(BaseModel):
+    time_origin_at: Optional[datetime] = None
     solvers: List[str]
     benchmark_file: Optional[str] = None
     custom_data: Optional[List[JobData]] = None
@@ -539,6 +643,7 @@ class CompareRequest(BaseModel):
 
 
 class SingleSolverRunRequest(BaseModel):
+    time_origin_at: Optional[datetime] = None
     benchmark_file: Optional[str] = None
     custom_data: Optional[List[JobData]] = None
     weights: Optional[Dict[str, float]] = None
@@ -625,11 +730,35 @@ class DowntimeBlock(BaseModel):
     label: Optional[str] = "downtime"
 
 
+class AgvTravelTime(BaseModel):
+    from_machine: int = Field(ge=0)
+    to_machine: int = Field(ge=0)
+    travel_minutes: float = Field(ge=0, allow_inf_nan=False)
+
+
 class ResourceConfig(BaseModel):
     machine_powers: Dict[str, float]
-    hourly_prices: List[float]
+    hourly_prices: List[float] = Field(min_length=24, max_length=24)
     maintenance_limits: Dict[str, float]
     downtime_blocks: Optional[List[DowntimeBlock]] = None
+    agv_travel_times: List[AgvTravelTime] = Field(default_factory=list)
+
+    @field_validator('hourly_prices')
+    @classmethod
+    def valid_prices(cls, values):
+        if any(not math.isfinite(v) or v < 0 for v in values):
+            raise ValueError('24小时电价须为有限非负数')
+        return values
+
+    @field_validator('agv_travel_times')
+    @classmethod
+    def unique_routes(cls, values):
+        keys=[(r.from_machine,r.to_machine) for r in values]
+        if len(keys)!=len(set(keys)):
+            raise ValueError('AGV路线不能重复')
+        if any(r.from_machine==r.to_machine for r in values):
+            raise ValueError('AGV路线的起点和终点须不同')
+        return values
 
 
 class DueDateChangeItem(BaseModel):
@@ -698,6 +827,8 @@ class QuantityChangeRequest(BaseModel):
 
 # === 辅助函数 ===
 def fix_id(doc):
+    from metaforge.services.business_time import plan_time_document
+    doc=plan_time_document(doc)
     doc["id"] = str(doc.pop("_id"))
     return doc
 
@@ -807,6 +938,11 @@ async def masa_qmix_evaluate(request: Request):
     return _call_masa_qmix("POST", "/evaluate", json=body)
 
 
+@app.get('/masa-qmix/api/process-contract')
+def masa_qmix_process_contract():
+    return _call_masa_qmix('GET', '/api/process-contract')
+
+
 @app.get("/masa-qmix/api/evaluation/{n_agents}")
 def masa_qmix_evaluation(n_agents: int):
     return _call_masa_qmix("GET", f"/api/evaluation/{n_agents}")
@@ -815,6 +951,40 @@ def masa_qmix_evaluation(n_agents: int):
 @app.get("/masa-qmix/api/evaluation/{n_agents}/gantt/{episode_id}")
 def masa_qmix_gantt(n_agents: int, episode_id: int):
     return _call_masa_qmix("GET", f"/api/evaluation/{n_agents}/gantt/{episode_id}")
+
+
+@app.get("/masa-qmix/api/drawings")
+def masa_qmix_drawings():
+    if str(_MASA_QMIX_ROOT) not in sys.path:
+        sys.path.append(str(_MASA_QMIX_ROOT))
+    from drawing_files import list_pngs
+    files = list_pngs()
+    return {"ok": True, "files": files, "default": files[0] if files else None}
+
+
+@app.post("/masa-qmix/api/drawings")
+async def masa_qmix_drawings_upload(file: UploadFile = File(...)):
+    if str(_MASA_QMIX_ROOT) not in sys.path:
+        sys.path.append(str(_MASA_QMIX_ROOT))
+    from drawing_files import list_pngs, save_png
+    raw = await file.read()
+    try:
+        name = save_png(file.filename or "drawing.png", raw)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    files = list_pngs()
+    return {"ok": True, "file": name, "files": files, "default": name}
+
+
+@app.get("/masa-qmix/api/drawings/file/{filename:path}")
+def masa_qmix_drawing_file(filename: str):
+    if str(_MASA_QMIX_ROOT) not in sys.path:
+        sys.path.append(str(_MASA_QMIX_ROOT))
+    from drawing_files import resolve_png
+    target = resolve_png(filename)
+    if target is None:
+        raise HTTPException(status_code=404, detail="图纸不存在")
+    return FileResponse(target, media_type="image/png")
 
 
 if _masa_qmix_wsgi_app is not None:
@@ -911,9 +1081,21 @@ async def get_resource_config():
 @app.put("/api/resources/config")
 async def update_resource_config(config: ResourceConfig):
     """更新能耗/停机窗口等资源参数（_id 固定为 global_config）。"""
-    doc = {"_id": "global_config", **config.model_dump()}
-    await db.resource_config.replace_one({"_id": "global_config"}, doc, upsert=True)
+    await db.resource_config.update_one({'_id':'global_config'}, {'$set':config.model_dump(exclude_unset=True)}, upsert=True)
+    doc = await db.resource_config.find_one({'_id':'global_config'})
     return {"status": "success", "config": doc}
+
+
+@app.patch('/api/resources/config')
+async def patch_resource_config(body: Dict[str, Any]):
+    allowed=set(ResourceConfig.model_fields)
+    if not body or set(body)-allowed: raise HTTPException(422, '无效的资源配置字段')
+    from metaforge.services.resource_config import default_resource_config
+    current=await db.resource_config.find_one({'_id':'global_config'}) or default_resource_config()
+    try: validated=ResourceConfig(**{**current,**body}).model_dump()
+    except ValueError as exc: raise HTTPException(422,str(exc)) from exc
+    await db.resource_config.update_one({'_id':'global_config'}, {'$set':{k:validated[k] for k in body}}, upsert=True)
+    return {'status':'success','config':await db.resource_config.find_one({'_id':'global_config'})}
 
 
 # --- 数据库 API ---
@@ -930,7 +1112,7 @@ async def save_work_order(order: WorkOrderSchema):
 @app.get("/api/db/list")
 async def list_work_orders():
     orders = []
-    cursor = orders_collection.find().sort("created_at", -1)
+    cursor = orders_collection.find({'deleted_at':{'$exists':False}}).sort("created_at", -1)
     async for doc in cursor:
         orders.append(fix_id(doc))
     return orders
@@ -940,6 +1122,14 @@ class WorkOrderUpdate(BaseModel):
     plan_name: Optional[str] = None
     jobs: Optional[List[JobData]] = None
     status: Optional[str] = None
+    time_unit: Optional[Literal['hours']] = None
+    time_origin_at: Optional[datetime] = None
+
+    @field_validator('time_origin_at')
+    @classmethod
+    def time_origin(cls, value):
+        if value is None: return None
+        return WorkOrderSchema.time_origin(value)
 
 
 class SchedulePersistRequest(BaseModel):
@@ -988,6 +1178,8 @@ async def update_work_order(oid: str, body: WorkOrderUpdate):
         plan_id=oid,
         plan_name=body.plan_name,
         jobs=jobs_payload,
+        time_origin_at=body.time_origin_at,
+        time_unit=body.time_unit,
     )
     if err or not doc:
         raise HTTPException(status_code=404 if err == "plan not found" else 400, detail=err or "update failed")
@@ -1052,10 +1244,10 @@ async def db_propose_schedule(req: ProposeScheduleRequest):
 # 4. 删除工单
 @app.delete("/api/db/delete/{oid}")
 async def delete_work_order(oid: str):
-    result = await orders_collection.delete_one({"_id": ObjectId(oid)})
-    if result.deleted_count == 1:
-        return {"status": "success"}
-    raise HTTPException(status_code=404, detail="Order not found")
+    from metaforge.services.history_management import delete
+    from metaforge.services.order_flow import service
+    try:return await asyncio.to_thread(delete,service(),'production',oid)
+    except ValueError as exc:raise HTTPException(422,str(exc)) from exc
 
 
 # 4. 更新状态
@@ -1254,6 +1446,42 @@ async def execution_pause():
         raise HTTPException(status_code=400, detail=str(e)) from e
 
 
+class ExecutionSpeedUpdate(BaseModel):
+    sim_speed: float = Field(gt=0, le=3600, allow_inf_nan=False)
+
+
+class MotionClockWindow(BaseModel):
+    start: float = Field(ge=0, allow_inf_nan=False)
+    end: float = Field(gt=0, allow_inf_nan=False)
+    seconds: float = Field(gt=0, le=30, allow_inf_nan=False)
+
+
+class MotionClockUpdate(BaseModel):
+    plan_id: str
+    windows: List[MotionClockWindow] = Field(max_length=10000)
+
+
+@app.post('/api/execution/motion-clock')
+async def execution_motion_clock(body: MotionClockUpdate):
+    from metaforge.services.production_execution import configure_motion_clock, get_active
+    active = await get_active(execution_collection)
+    if not active or str(active.get('plan_id')) != body.plan_id:
+        raise HTTPException(409, '当前执行计划已变化，请刷新')
+    if any(w.end <= w.start for w in body.windows):
+        raise HTTPException(422, '动作结束时刻须晚于开始时刻')
+    try:
+        return await configure_motion_clock(execution_collection, [w.model_dump() for w in body.windows])
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@app.post('/api/execution/speed')
+async def execution_speed(body:ExecutionSpeedUpdate):
+    from metaforge.services.production_execution import change_execution_speed
+    try:return await change_execution_speed(execution_collection,body.sim_speed)
+    except ValueError as exc:raise HTTPException(400,str(exc)) from exc
+
+
 @app.post("/api/execution/resume")
 async def execution_resume():
     from metaforge.services.production_execution import resume_execution
@@ -1342,6 +1570,8 @@ def _run_comparison_blocking(
     resource_config: Optional[Dict[str, Any]],
     material_catalog: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
+    if req.time_origin_at is not None:
+        resource_config={**(resource_config or {}),'price_origin_at':req.time_origin_at.isoformat()}
     job_name_map = {}
     job_priority_map = {}
     jobs_data: Optional[List[JobData]] = None
@@ -1389,6 +1619,7 @@ def _run_comparison_blocking(
         if req.custom_data:
             for item in gantt:
                 jid = item["job_id"]
+                item['agv_time']=problem.jobs[int(jid)].tasks[int(item.get('operation_id',0))].agv_time
                 if jid in job_name_map:
                     item["job_name"] = job_name_map[jid]
                 if jid in job_priority_map:
@@ -3332,6 +3563,7 @@ async def get_purchased_supply_state():
 
 
 class PurchasedSupplyStateUpdate(BaseModel):
+    parts: Optional[List[Dict[str, Any]]] = None
     materials: Optional[Dict[str, Any]] = None
     deliveries: Optional[List[Dict[str, Any]]] = None
 
@@ -3340,7 +3572,10 @@ class PurchasedSupplyStateUpdate(BaseModel):
 async def put_purchased_supply_state(body: PurchasedSupplyStateUpdate):
     from metaforge.services.purchased_supply import update_supply_state
 
-    return update_supply_state(body.model_dump(exclude_none=True))
+    try:
+        return update_supply_state(body.model_dump(exclude_none=True))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
 
 
 class SupplySimulateRequest(BaseModel):
@@ -3399,6 +3634,9 @@ async def get_readiness_latest():
 
     doc = await get_latest_ready(readiness_collection)
     if not doc:
+        from metaforge.services.order_flow import planned_readiness
+        planned = await asyncio.to_thread(planned_readiness)
+        if planned:return planned
         raise HTTPException(status_code=404, detail="暂无待组装批次")
     return doc
 
@@ -3409,6 +3647,9 @@ async def get_readiness_last():
 
     doc = await get_last_record(readiness_collection)
     if not doc:
+        from metaforge.services.order_flow import planned_readiness
+        planned = await asyncio.to_thread(planned_readiness)
+        if planned:return planned
         raise HTTPException(status_code=404, detail="暂无组装就绪记录")
     return doc
 
@@ -3476,6 +3717,8 @@ async def run_single_solver_api(solver_id: str, req: SingleSolverRunRequest):
 
     try:
         resource_config = await _fetch_resource_config()
+        if req.time_origin_at is not None:
+            resource_config={**(resource_config or {}),'price_origin_at':req.time_origin_at.isoformat()}
         problem, jobs_data, job_name_map, job_priority_map, material_check, material_enforcement = (
             await _prepare_problem_async(req)
         )
@@ -3530,33 +3773,6 @@ async def run_single_solver_api(solver_id: str, req: SingleSolverRunRequest):
         return {"error": str(e)}
 
 
-@app.post("/api/routing/save")
-async def save_routing_template(template: RoutingTemplateSchema):
-    doc = template.model_dump()
-    result = await routing_templates_collection.insert_one(doc)
-    return {"status": "success", "id": str(result.inserted_id)}
-
-
-@app.get("/api/routing/list")
-async def list_routing_templates():
-    cursor = routing_templates_collection.find().sort("created_at", -1)
-    items = []
-    async for doc in cursor:
-        items.append(fix_id(doc))
-    return {"items": items}
-
-
-@app.delete("/api/routing/delete/{oid}")
-async def delete_routing_template(oid: str):
-    try:
-        result = await routing_templates_collection.delete_one({"_id": ObjectId(oid)})
-        if result.deleted_count == 1:
-            return {"status": "success"}
-        return {"status": "not_found"}
-    except Exception as e:
-        return {"error": str(e)}
-
-
 @app.post("/api/events/due_date_reschedule")
 async def due_date_reschedule(req: DueDateRescheduleRequest):
     """批量修改工单交期后全局重排，并输出承诺变化对比。"""
@@ -3594,62 +3810,12 @@ async def analyze_staffing(schedule_data: List[Dict[str, Any]]):
     分析排程数据，计算每小时的人力需求
     假设：1 台运行中的机器 = 1 名具备数控技能的操作员
     """
-    from metaforge.services.staff_dispatch import staff_can_operate
-
-    if not schedule_data:
-        return {"timeline": [], "stats": {}}
-
-    # 1. 确定整体时间跨度
-    max_end_time = max(task['end'] for task in schedule_data)
-    time_horizon = int(max_end_time) + 2  # 多预留一点缓冲
-
-    # 2. 初始化时间桶 (Time Buckets)
-    # index 0 代表 T0-T1 时段, index 1 代表 T1-T2 时段...
-    staffing_profile = [0] * time_horizon
-    machine_details = [[] for _ in range(time_horizon)]  # 记录每个时刻具体是哪些机器在跑
-
-    # 3. 遍历任务，填充时间桶
-    for task in schedule_data:
-        start_t = int(task['start'])
-        end_t = int(task['end'])
-
-        # 处理时间跨度，例如 2.5 -> 5.5，算作 T2, T3, T4, T5 都有负载
-        # 这里向下取整作为索引，覆盖的时间段都+1
-        # 注意：如果 task.end 是整数且等于 start_t，需要避免索引越界(虽不太可能)
-        if end_t == start_t: end_t += 1
-
-        for t in range(start_t, math.ceil(task['end'])):
-            if t < time_horizon:
-                staffing_profile[t] += 1
-                machine_details[t].append(task['machine_id'])
-
-    # 4. 计算统计指标
-    max_staff = max(staffing_profile) if staffing_profile else 0
-    avg_staff = sum(staffing_profile) / len(staffing_profile) if staffing_profile else 0
-    total_man_hours = sum(staffing_profile)  # 积分面积
-
-    # 5. 格式化输出供 ECharts 使用
-    timeline_data = []
-    for t in range(time_horizon):
-        timeline_data.append({
-            "time": t,
-            "count": staffing_profile[t],
-            "machines": sorted(list(set(machine_details[t])))  # 去重并排序
-        })
-
-    staff_docs = await staff_collection.find({"is_active": True}).to_list(100)
-    skilled_active = sum(1 for s in staff_docs if staff_can_operate(s, 0))
-
-    return {
-        "timeline": timeline_data,
-        "stats": {
-            "max_peak": max_staff,
-            "avg_load": round(avg_staff, 2),
-            "total_hours": total_man_hours,
-            "skilled_active": skilled_active,
-            "peak_shortage": max(0, max_staff - skilled_active),
-        }
-    }
+    from metaforge.services.staff_load import staffing_analysis
+    staff_docs = await staff_collection.find({"is_active": True}).to_list(None)
+    try:
+        return staffing_analysis(schedule_data,staff_docs)
+    except ValueError as exc:
+        raise HTTPException(422,str(exc)) from exc
 
 
 class StaffDispatchBody(BaseModel):
@@ -3662,7 +3828,7 @@ async def staffing_dispatch(body: StaffDispatchBody):
     """按甘特时刻预览人员派工（机台值守 / 待命 / 巡检）及孪生坐标。"""
     from metaforge.services.staff_dispatch import build_staff_dispatch_preview
 
-    staff = await staff_collection.find().sort("id", 1).to_list(100)
+    staff = await staff_collection.find().sort("id", 1).to_list(None)
     machines = await machine_collection.find().sort("id", 1).to_list(200)
     return build_staff_dispatch_preview(
         body.schedule_data or [],
@@ -3677,7 +3843,7 @@ async def staffing_dispatch(body: StaffDispatchBody):
 @app.get("/api/staff/list")
 async def get_staff_list():
     """获取所有员工列表"""
-    staff = await staff_collection.find().sort("id", 1).to_list(100)
+    staff = await staff_collection.find().sort("id", 1).to_list(None)
     for s in staff:
         s["_id"] = str(s["_id"])
     return staff
@@ -3685,14 +3851,76 @@ async def get_staff_list():
 class StaffStatusUpdate(BaseModel):
     is_active: bool
 
+
+class StaffEdit(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    role: str = Field(min_length=1, max_length=40)
+    skills: List[str] = Field(default_factory=list, max_length=30)
+    shift: str = Field(default='早班', max_length=30)
+    level: Literal['L1', 'L2', 'L3'] = 'L1'
+    is_active: bool = True
+
+    @field_validator('name', 'role')
+    @classmethod
+    def strip_required(cls, value):
+        if not value.strip(): raise ValueError('姓名和角色不能为空')
+        return value.strip()
+
+    @field_validator('skills')
+    @classmethod
+    def clean_skills(cls, value):
+        return list(dict.fromkeys(s.strip() for s in value if s.strip()))
+
+
+@app.post('/api/staff')
+async def create_staff(body: StaffEdit):
+    from pymongo import ReturnDocument
+    highest = await staff_collection.find_one(sort=[('id', -1)])
+    await db.counters.update_one({'_id':'staff_id'}, {'$max':{'value':int((highest or {}).get('id',0))}}, upsert=True)
+    counter = await db.counters.find_one_and_update({'_id':'staff_id'}, {'$inc':{'value':1}}, return_document=ReturnDocument.AFTER)
+    doc = dict(id=counter['value'], **body.model_dump())
+    await staff_collection.insert_one(doc)
+    return {'status':'success', 'id':doc['id']}
+
+
+@app.put('/api/staff/{uid}')
+async def edit_staff(uid: int, body: StaffEdit):
+    result = await staff_collection.update_one({'id':uid}, {'$set':body.model_dump()})
+    if not result.matched_count: raise HTTPException(404, '员工不存在')
+    return {'status':'success'}
+
+
+@app.delete('/api/staff/{uid}')
+async def delete_staff(uid: int):
+    result = await staff_collection.delete_one({'id':uid})
+    if not result.deleted_count: raise HTTPException(404, '员工不存在')
+    return {'status':'success'}
+
 @app.post("/api/staff/toggle/{uid}")
 async def toggle_staff_status(uid: int, update: StaffStatusUpdate):
     """切换员工状态 (在岗/请假)"""
-    await staff_collection.update_one(
+    result = await staff_collection.update_one(
         {"id": uid},
         {"$set": {"is_active": update.is_active}}
     )
+    if not result.matched_count: raise HTTPException(404, '员工不存在')
     return {"status": "success"}
+
+
+@app.post('/api/logistics/plan')
+async def preview_agv_plan(schedule_data: List[Dict[str, Any]]):
+    from metaforge.services.agv_plan import plan_transfers
+    config = await _fetch_resource_config()
+    fleet = await agv_fleet_collection.find().to_list(100)
+    for item in schedule_data:
+        try:
+            values = [float(item.get(k,0) or 0) for k in ('start','end','agv_time')]
+            int(item['machine_id'])
+        except (ValueError,TypeError,KeyError):
+            raise HTTPException(422, '无效的设备或排程时间') from None
+        if any(not math.isfinite(v) or v < 0 for v in values) or values[1] < values[0]:
+            raise HTTPException(422, '无效的排程时刻或AGV时间')
+    return plan_transfers(schedule_data, (config or {}).get('agv_travel_times', []), fleet)
 
 
 @app.post("/api/logistics/generate")

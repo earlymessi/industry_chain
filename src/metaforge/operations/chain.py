@@ -40,8 +40,8 @@ def build_chain(native, config, supply, assembly=None, logistics=None):
     if config.get('confirmed') is not True:
         raise ValueError('请核对并确认批次数量、部件用量、日历和交接参数')
     units = int(number(config.get('units', 0), '组装数量', 1))
-    if units != float(config['units']) or units > 100:
-        raise ValueError('组装数量须为1至100的整数')
+    if units != float(config['units']) or not 1 <= units <= 1000:
+        raise ValueError('组装数量须为1至1000的整数')
     start = native['start_at']
     windows = calendar(config.get('calendar', {}), start)
     p = copy.deepcopy(native)

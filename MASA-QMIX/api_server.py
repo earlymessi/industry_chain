@@ -28,6 +28,7 @@ from common.arguments import (
 from common.data_file_utils import get_data_file_path, get_data_dir
 from api_factory_visualization import factory_visualization_bp
 from api_production_visualization import production_visualization_bp
+from drawing_files import DRAWINGS, list_pngs, resolve_png, save_png
 
 
 # ---- 模型文件预检查，避免运行时才失败 ----------------------------------------
@@ -128,11 +129,74 @@ def _normalize_gantt(data: Any) -> List[List[Any]]:
     return result
 
 
+def run_rule_evaluation(n_agents: int, *, archive_context=None) -> Dict[str, Any]:
+    """无 QMIX 模型时：按九工序定义做列表规则排产（工位最早可用优先）。"""
+    from metaforge.operations.sources import assembly_definitions
+    from metaforge.services.qmix_process import snapshot as process_snapshot
+
+    if not isinstance(n_agents, int) or not 1 <= n_agents <= 1000:
+        raise ValueError("产品数量须为 1 至 1000 的整数")
+
+    defs = assembly_definitions()
+    # 拓扑序：按前驱深度排序
+    order = sorted(defs.keys(), key=lambda pid: (len(defs[pid].predecessors), pid))
+    ws_free: Dict[int, float] = {}
+    for d in defs.values():
+        for ws in d.workstation_ids:
+            ws_free.setdefault(int(ws), 0.0)
+
+    rows: List[List[Any]] = []
+    unit_ready = {u: 0.0 for u in range(n_agents)}
+    unit_done = {u: {p: 0.0 for p in defs} for u in range(n_agents)}
+
+    for unit in range(n_agents):
+        for pid in order:
+            d = defs[pid]
+            pred_end = max((unit_done[unit][p] for p in d.predecessors), default=0.0)
+            release = max(unit_ready[unit], pred_end)
+            # 选最早空闲且可做该工序的工位
+            candidates = sorted(d.workstation_ids, key=lambda ws: (ws_free[int(ws)], int(ws)))
+            ws = int(candidates[0])
+            start = max(release, ws_free[ws])
+            dur = float(d.standard_time)
+            end = start + dur
+            ws_free[ws] = end
+            unit_ready[unit] = end
+            unit_done[unit][pid] = end
+            rows.append([float(start), float(dur), ws, int(unit), int(pid)])
+
+    makespan = max((r[0] + r[1] for r in rows), default=0.0)
+    # 用 6 台环境仅生成工艺契约快照（工位/工序结构与台数无关）
+    process_contract = process_snapshot(ScheduleEnv(n_agents=6))
+    result = {
+        "ok": True,
+        "n_agents": int(n_agents),
+        "model_num": "rule",
+        "evaluate_epoch": 1,
+        "avg_reward": 0.0,
+        "win_rate": 1.0,
+        "makespans": [float(makespan)],
+        "rewards": [0.0],
+        "episode_count": 1,
+        "gantt": [rows],
+        "process_contract": process_contract,
+        "algorithm": "规则排程",
+        "mode": "rule_schedule",
+        "fallback_reason": "超出QMIX已训练规模或未找到对应模型，已回退规则排产",
+        "files": {},
+    }
+    from metaforge.operations.history import archive_assembly
+
+    result["history_id"] = archive_assembly(result, context=archive_context)["id"]
+    return result
+
+
 # ---- 核心评估逻辑（与 evaluate_model_10/8 一致，做成函数便于 API 复用） --------
-def run_evaluation(n_agents: int, model_num: str, evaluate_epoch: int) -> Dict[str, Any]:
+def run_evaluation(n_agents: int, model_num: str, evaluate_epoch: int, *, archive_context=None) -> Dict[str, Any]:
     # 公共参数
     args = get_common_args()
     args.model_dir = "./model"  # 兼容当前模型目录
+    args.result_dir = os.getenv('QMIX_RESULT_DIR') or args.result_dir
     args.learn = False
     args.load_model = True
     args.model_num = str(model_num)
@@ -163,11 +227,14 @@ def run_evaluation(n_agents: int, model_num: str, evaluate_epoch: int) -> Dict[s
     env = ScheduleEnv(n_agents=n_agents)
     env.reset()
     env_info = env.get_env_info()
+    from metaforge.services.qmix_process import snapshot
+    process_contract = snapshot(env)
     args.n_actions = env_info["n_actions"]
     args.n_agents = env_info["n_agents"]
     args.state_shape = env_info["state_shape"]
     args.obs_shape = env_info["obs_shape"]
-    args.episode_limit = env_info["episode_limit"]
+    # Evaluation may need more than the training rollout's 80 decision steps.
+    args.episode_limit = max(env_info["episode_limit"], n_agents * len(env.task) * 4)
 
     runner = Runner(env, args)
 
@@ -285,6 +352,7 @@ def run_evaluation(n_agents: int, model_num: str, evaluate_epoch: int) -> Dict[s
         "episode_count": int(episode_count),
         # 直接返回甘特数据，前端可立即渲染，避免再读文件
         "gantt": gantt_data,
+        "process_contract": process_contract,
         "files": {
             "scheduleresults": scheduleresults_path,
             "pickle": pickle_path,
@@ -295,7 +363,7 @@ def run_evaluation(n_agents: int, model_num: str, evaluate_epoch: int) -> Dict[s
         },
     }
     from metaforge.operations.history import archive_assembly
-    result['history_id'] = archive_assembly(result)['id']
+    result['history_id'] = archive_assembly(result, context=archive_context)['id']
     return result
 
 
@@ -365,6 +433,40 @@ def static_files(filename):
     return send_from_directory(root_dir, filename)
 
 
+@app.get("/api/drawings")
+def drawings_index():
+    files = list_pngs()
+    return jsonify({"ok": True, "files": files, "default": files[0] if files else None})
+
+
+@app.post("/api/drawings")
+def drawings_upload():
+    uploaded = request.files.get("file") or request.files.get("drawing")
+    if uploaded is None or not uploaded.filename:
+        return jsonify({"ok": False, "error": "请选择 PNG 图纸"}), 400
+    try:
+        name = save_png(uploaded.filename, uploaded.read())
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    files = list_pngs()
+    return jsonify({"ok": True, "file": name, "files": files, "default": name})
+
+
+@app.get("/api/drawings/file/<path:filename>")
+def drawing_file(filename):
+    target = resolve_png(filename)
+    if target is None:
+        return jsonify({"ok": False, "error": "图纸不存在"}), 404
+    return send_from_directory(DRAWINGS, target.name)
+
+
+@app.get('/api/process-contract')
+def process_contract():
+    from metaforge.services.qmix_process import snapshot
+    environment=ScheduleEnv(n_agents=6)
+    return jsonify(snapshot(environment))
+
+
 @app.route("/evaluate", methods=["POST", "OPTIONS"])
 def evaluate():
     try:
@@ -382,30 +484,30 @@ def evaluate():
         model_num = str(data.get("model_num", "35"))
         evaluate_epoch = int(data.get("evaluate_epoch", 20))
 
-        # 组合校验：支持 6/8/10，可按需扩展
-        # 更新后的模型使用数字前缀命名
+        if not 1 <= n_agents <= 1000:
+            return jsonify({"ok": False, "error": "产品数量须为 1 至 1000 的整数"}), 400
+
+        # QMIX 仅覆盖已训练的 6/8/10；其余或无模型时回退规则排产
         allowed_aliases = {
             6: ["6"],
             8: ["8"],
             10: ["10"],
         }
-        if n_agents not in allowed_aliases:
-            return jsonify({"ok": False, "error": "仅支持 n_agents 为 6、8、10"}), 400
-        # 规范化比较（小写）
-        mn = str(model_num).lower()
-        allowed_for_n = [a.lower() for a in allowed_aliases[n_agents]]
-        if mn not in allowed_for_n:
-            return jsonify(
-                {
-                    "ok": False,
-                    "error": f"n_agents={n_agents} 仅支持 model_num in {allowed_aliases[n_agents]}",
-                }
-            ), 400
+        use_qmix = False
+        if n_agents in allowed_aliases:
+            mn = str(model_num).lower()
+            allowed_for_n = [a.lower() for a in allowed_aliases[n_agents]]
+            if mn in allowed_for_n and _find_model_files(n_agents, model_num):
+                use_qmix = True
 
         if scene_mode == "joint":
-            result = run_joint_evaluation(n_agents, n_agvs, model_num, evaluate_epoch)
+            if not use_qmix:
+                return jsonify({"ok": False, "error": "联合场景仍需 QMIX 模型（6/8/10）；其它数量请使用组装场景（规则回退）"}), 400
+            result = run_joint_evaluation(n_agents, n_agvs, model_num, evaluate_epoch, archive_context=data)
+        elif use_qmix:
+            result = run_evaluation(n_agents, model_num, evaluate_epoch, archive_context=data)
         else:
-            result = run_evaluation(n_agents, model_num, evaluate_epoch)
+            result = run_rule_evaluation(n_agents, archive_context=data)
         return jsonify(result)
     except FileNotFoundError as e:
         return jsonify({"ok": False, "error": str(e)}), 404
@@ -488,7 +590,7 @@ def get_gantt(n_agents: int, episode_id: int):
         )
 
 
-def run_joint_evaluation(n_agents: int, n_agvs: int, model_num: str, evaluate_epoch: int) -> Dict[str, Any]:
+def run_joint_evaluation(n_agents: int, n_agvs: int, model_num: str, evaluate_epoch: int, *, archive_context=None) -> Dict[str, Any]:
     """运行联合场景评估（AGV + 冰箱组装）"""
     from joint_trainer import JointTrainer
 
@@ -551,7 +653,7 @@ def run_joint_evaluation(n_agents: int, n_agvs: int, model_num: str, evaluate_ep
             }, f)
 
         from metaforge.operations.history import archive_assembly
-        result['history_id'] = archive_assembly(result)['id']
+        result['history_id'] = archive_assembly(result, context=archive_context)['id']
         return result
 
     except Exception as e:

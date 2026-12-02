@@ -21,12 +21,12 @@ from utils import db  # noqa: E402
 
 DEFAULT_ORDER_ITEMS = os.path.join(ROOT, 'data', 'orderinfo.xlsx')
 DEFAULT_ORDER_META = os.path.join(ROOT, 'data', 'retails.xlsx')
-BASE_TIME = datetime.datetime(2025, 1, 1, 0, 0, 0)
+BASE_TIME = datetime.datetime(2025, 1, 1, 0, 0, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=8)))
 
 
 def _hours_to_timestamp(hours):
     dt = BASE_TIME + datetime.timedelta(hours=float(hours))
-    return dt.strftime('%Y-%m-%dT%H:%M')
+    return dt.isoformat(timespec='minutes')
 
 
 def _build_product_map():

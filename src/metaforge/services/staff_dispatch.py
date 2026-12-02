@@ -36,7 +36,7 @@ def machines_running_at(
             continue
         start = float(task.get("start", 0))
         end = float(task.get("end", 0))
-        if start <= t <= end:
+        if start <= t < end:
             seen[mid] = {
                 "machine_id": mid,
                 "job_name": str(task.get("job_name") or ""),
@@ -121,15 +121,18 @@ def build_staff_dispatch_preview(
     ]
 
     placed: List[Dict[str, Any]] = []
+    known_machines=_machine_by_id(db_machines)
     for a in assignments:
-        x, y, z = position_for_machine(int(a["machine_id"]), db_machines)
+        known=int(a['machine_id']) in known_machines
+        x,y,z=position_for_machine(int(a['machine_id']),db_machines) if known else (None,None,None)
         placed.append(
             {
                 **a,
                 "id": a["staff_id"],
-                "x": round(x, 2),
+                "position_known":known,
+                "x": round(x, 2) if known else None,
                 "y": y,
-                "z": round(z, 2),
+                "z": round(z, 2) if known else None,
             }
         )
 
@@ -160,4 +163,4 @@ def build_staff_snapshot(
     if not gantt:
         return []
     preview = build_staff_dispatch_preview(gantt, staff_list, db_machines, sim_time)
-    return preview["assignments"]
+    return [a for a in preview["assignments"] if a.get('position_known',True)]

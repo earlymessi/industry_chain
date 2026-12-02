@@ -1,6 +1,81 @@
 <div class="container">
     <h2 class="mb-4">参数设置</h2>
 
+    <section class="border rounded p-3 mb-4 bg-light" id="experimentConfigPanel">
+        <h4 class="mb-2">实验配置</h4>
+        <p class="text-muted small mb-3">绑定数据中心计划后可一键推荐车辆与求解器；推荐结果可在下方表格中继续人工修改，再应用到现行参数或存为预设。</p>
+
+        <div class="row g-2 align-items-end mb-3">
+            <div class="col-md-5">
+                <label class="form-label small mb-1">绑定数据中心计划</label>
+                <select class="form-select form-select-sm" id="bindHistorySelect">
+                    <option value="">不绑定 / 手动台数</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-1">台数（未绑定时）</label>
+                <input class="form-control form-control-sm" id="recommendUnitsInput" type="number" min="1" value="10">
+            </div>
+            <div class="col-md-5 d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-sm btn-outline-primary" id="recommendParamsBtn">生成推荐</button>
+                <button type="button" class="btn btn-sm btn-primary" id="applyRecommendBtn" disabled>应用推荐到现行</button>
+                <button type="button" class="btn btn-sm btn-success" id="saveConfigHistoryBtn">保存到数据中心</button>
+            </div>
+        </div>
+        <div class="small text-secondary mb-3" id="recommendNote">尚未生成推荐。</div>
+
+        <div class="row g-2 mb-3">
+            <div class="col-md-3">
+                <label class="form-label small mb-1">求解迭代次数</label>
+                <input class="form-control form-control-sm" id="solverMaxIter" type="number" min="1" value="50">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small mb-1">种群规模</label>
+                <input class="form-control form-control-sm" id="solverPopNum" type="number" min="50" value="500">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small mb-1">随机种子</label>
+                <input class="form-control form-control-sm" id="solverSeed" type="number" value="42">
+            </div>
+            <div class="col-md-4 d-flex align-items-end gap-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="saveSolverBtn">保存求解器设置</button>
+            </div>
+        </div>
+
+        <div class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label small mb-1">规模预设</label>
+                <select class="form-select form-select-sm" id="paramPresetSelect">
+                    <option value="">选择已存预设…</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <input class="form-control form-control-sm" id="paramPresetName" placeholder="新预设名称">
+            </div>
+            <div class="col-md-5 d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-sm btn-outline-primary" id="applyPresetBtn">应用预设</button>
+                <button type="button" class="btn btn-sm btn-outline-success" id="savePresetBtn">存为预设</button>
+                <button type="button" class="btn btn-sm btn-outline-danger" id="deletePresetBtn">删除预设</button>
+            </div>
+        </div>
+
+        <div class="table-responsive mt-3" id="recommendVehiclesWrap" style="display:none;">
+            <div class="small fw-medium mb-1">推荐车辆（可改后再应用）</div>
+            <table class="table table-sm table-bordered mb-0" id="recommendVehiclesTable">
+                <thead>
+                    <tr>
+                        <th>id</th>
+                        <th>名称</th>
+                        <th>容量</th>
+                        <th>固定成本</th>
+                        <th>可变成本</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </section>
+
     <h4>零售商管理</h4>
     <table class="table table-sm table-bordered" id="customersTable">
         <thead>
@@ -32,7 +107,7 @@
             <tr>
                 <th>产品id</th>
                 <th>产品名名称</th>
-                <th>生产速度</th>
+                <th>生产节拍（分钟/件）</th>
                 <th>产线成本</th>
                 <th>单位产品占据托盘</th>
                 <th>操作</th>
@@ -43,7 +118,7 @@
 
     <form id="createProductForm" class="row g-2">
         <div class="col-md-2"><input class="form-control" name="product_name" placeholder="产品名名称" required></div>
-        <div class="col-md-1"><input class="form-control" name="takt" placeholder="生产速度"></div>
+        <div class="col-md-1"><input class="form-control" name="takt" type="number" min="0.001" step="0.001" placeholder="分钟/件"></div>
         <div class="col-md-1"><input class="form-control" name="pc" placeholder="产线成本"></div>
         <div class="col-md-1"><input class="form-control" name="pallet" placeholder="单位产品占据托盘"></div>
         <div class="col-md-2"><button class="btn btn-primary">新增产品</button></div>
@@ -60,6 +135,7 @@
                 <th>车辆容量</th>
                 <th>车辆固定成本</th>
                 <th>车辆可变成本</th>
+                <th>可用时间（留空即随时可用）</th>
                 <th>操作</th>
             </tr>
         </thead>
@@ -71,6 +147,7 @@
         <div class="col-md-2"><input class="form-control" name="capacity" placeholder="车辆容量" type="number"></div>
         <div class="col-md-2"><input class="form-control" name="constcost" placeholder="车辆固定成本" type="number"></div>
         <div class="col-md-2"><input class="form-control" name="varcost" placeholder="车辆可变成本" type="number"></div>
+        <div class="col-md-3"><input class="form-control" name="available_at" aria-label="车辆可用时间" type="datetime-local"></div>
         <div class="col-md-2"><button class="btn btn-primary">新增车辆</button></div>
     </form>
 
@@ -80,7 +157,7 @@
     <div class="d-flex flex-wrap gap-2 mb-2">
         <button class="btn btn-sm btn-outline-secondary" id="travelTimesReloadBtn" type="button">刷新/从数据库加载</button>
         <button class="btn btn-sm btn-primary" id="travelTimesSaveBtn" type="button">保存到数据库</button>
-        <button class="btn btn-sm btn-outline-primary" id="travelTimesExcelImportBtn" type="button">从Excel导入</button>
+        <button class="btn btn-sm btn-outline-primary" id="travelTimesExcelImportBtn" type="button">从Excel导入（分钟）</button>
         <input type="file" id="travelTimesExcelFileInput" accept=".xlsx,.xls" class="d-none" />
     </div>
 

@@ -42,7 +42,7 @@ def test_map_job_fallback():
 
 def test_compute_product_units_caps_at_max():
     catalog = load_mapping_catalog()
-    jobs = [{"name": "a", "quantity": 20}, {"name": "b", "quantity": 3}]
+    jobs = [{"name": "a", "quantity": catalog.get("max_product_units",8)+20}, {"name": "b", "quantity": 3}]
     units = compute_product_units(jobs, catalog)
     assert units == catalog.get("max_product_units", 8)
 

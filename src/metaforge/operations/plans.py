@@ -24,8 +24,8 @@ def normalize_plan(raw: dict) -> dict:
         raise ValueError("首版激活仅支持明确标记的模拟执行；现场模式需完成反馈适配")
     plan["mode"] = "simulation"
     plan["start_at"] = timestamp(plan["start_at"])
-    if not 0 < len(plan["tasks"]) <= 3000:
-        raise ValueError("计划任务数须为1至3000")
+    if not 0 < len(plan["tasks"]) <= 10000:
+        raise ValueError("计划任务数须为1至10000")
     def unique(items, label):
         ids = [str(x["id"]) for x in items]
         if len(ids) != len(set(ids)):
@@ -102,7 +102,9 @@ def normalize_plan(raw: dict) -> dict:
         supply["available_at"] = timestamp(supply["available_at"])
         supply["quantity"] = number(supply["quantity"], "供给数量")
     for key, value in list(plan["travel_seconds"].items()):
-        plan["travel_seconds"][key] = number(value, f"路段{key}时间", 0.000001)
+        nodes = key.split('|')
+        minimum = 0 if len(nodes) == 2 and nodes[0] == nodes[1] else 0.000001
+        plan["travel_seconds"][key] = number(value, f"路段{key}时间", minimum)
     unique(plan["route_groups"], "运输批次")
     deliveries = []
     task_map = {t["id"]: t for t in plan["tasks"]}

@@ -31,7 +31,7 @@ def OP1(x, selectv, global_vars):
             if not batch:  # 跳过空批次
                 continue
             # 计算当前批次总占用量
-            total_occupy = sum(occupy[retailer - 1] for retailer in batch)  # 注意occupy是0-based
+            total_occupy = sum(occupy[retailer] for retailer in batch)
             # 计算负载率：总占用量 / 车辆容量
             load_ratio = total_occupy / vcapacity[i]
             GLR.append((batch, load_ratio))
@@ -52,13 +52,13 @@ def OP1(x, selectv, global_vars):
     # 随机更换车辆
     for retailer in selected_batch:
         # 获取该零售商可用的车辆列表
-        available_vehicles = selectv[retailer - 1]  # 注意selectv是0-based
+        available_vehicles = selectv[retailer]
         if available_vehicles.size == 0:
             continue
         # 随机选择一个可用车辆（1-based编码）
         new_vehicle = np.random.choice(available_vehicles)
         # new_vehicle = np.random.choice(available_vehicles) + 1  # 转为1-based
-        N[retailer - 1] = new_vehicle  # 更新个体编码
+        N[retailer] = new_vehicle
 
     return N
 

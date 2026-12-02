@@ -23,8 +23,8 @@ def OP4(x, EP, selectv, MNumber):
     ep_idx = np.random.randint(0, EP.shape[0])
 
     # 生成两个不同的交叉点并排序（0-based索引）
-    dian = random.sample(range(MNumber), 2)
-    dian_1, dian_2 = sorted(dian)
+    dian = random.sample(range(MNumber), min(2, MNumber))
+    dian_1, dian_2 = min(dian), max(dian)
     N=np.reshape(N, (1, MNumber))
     # 执行交叉（注意Python切片是左闭右开，需+1）
     N[0, dian_1:dian_2 + 1] = EP[ep_idx, dian_1:dian_2 + 1]

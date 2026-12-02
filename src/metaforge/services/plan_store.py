@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
+from .business_time import default_plan_origin, aware_origin, plan_time_document
 from typing import Any, Dict, List, Optional, Tuple
 
 from bson import ObjectId
@@ -22,6 +23,7 @@ def is_configured() -> bool:
 
 
 def _fix_id(doc: Dict[str, Any]) -> Dict[str, Any]:
+    doc=plan_time_document(doc) if doc else doc
     if doc and "_id" in doc:
         doc = dict(doc)
         doc["id"] = str(doc.pop("_id"))
@@ -32,7 +34,7 @@ def wrap_plan_api_response(doc: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     """API 成功响应：operation status 不得被计划字段 status(pending/done) 覆盖。"""
     if not doc:
         return {"status": "success"}
-    out = dict(doc)
+    out = plan_time_document(doc)
     plan_status = out.pop("status", None)
     if plan_status is not None:
         out["plan_status"] = plan_status
@@ -42,7 +44,7 @@ def wrap_plan_api_response(doc: Optional[Dict[str, Any]]) -> Dict[str, Any]:
 def list_plans(*, limit: int = 30) -> Tuple[List[Dict[str, Any]], Optional[str]]:
     if _coll is None:
         return [], "plan_store not configured"
-    cursor = _coll.find().sort("created_at", -1).limit(limit)
+    cursor = _coll.find({'deleted_at':{'$exists':False}}).sort("created_at", -1).limit(limit)
     return [_fix_id(d) for d in cursor], None
 
 
@@ -100,6 +102,8 @@ def create_plan(*, plan_name: str, jobs: Optional[List[Any]] = None) -> Tuple[Op
         "jobs": to_bson_safe(list(jobs or [])),
         "status": "pending",
         "created_at": datetime.now(),
+        "time_unit": "hours",
+        "time_origin_at": default_plan_origin(),
     }
     ins = _coll.insert_one(doc)
     doc["id"] = str(ins.inserted_id)
@@ -151,6 +155,8 @@ def update_plan(
     plan_id: str,
     plan_name: Optional[str] = None,
     jobs: Optional[List[Any]] = None,
+    time_origin_at: Optional[datetime] = None,
+    time_unit: Optional[str] = None,
 ) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
     if _coll is None:
         return None, "plan_store not configured"
@@ -159,6 +165,21 @@ def update_plan(
     except Exception:
         return None, "invalid plan_id"
     fields: Dict[str, Any] = {}
+    if time_origin_at is not None:
+        try:
+            anchor = aware_origin(time_origin_at)
+        except ValueError as exc:
+            return None, str(exc)
+        existing = _coll.find_one({'_id':oid})
+        if existing and existing.get('shared_origin_at'):
+            saved = existing['shared_origin_at']
+            if saved.tzinfo is None: saved = saved.replace(tzinfo=timezone.utc)
+            if abs((saved-anchor).total_seconds())>.001:
+                return None, '订单计划的时间起点由供应链确定，请在供应链调整'
+        fields['time_origin_at'] = anchor
+    if time_unit is not None:
+        if time_unit != 'hours': return None, '原排程接口使用小时，请通过页面分钟换算后提交'
+        fields['time_unit'] = time_unit
     if plan_name is not None:
         name = (plan_name or "").strip()
         if not name:
@@ -186,6 +207,14 @@ def apply_plan_fields(
         oid = ObjectId(plan_id)
     except Exception:
         return None, "invalid plan_id"
+    if fields.get('schedule_results'):
+        existing = _coll.find_one({'_id': oid})
+        if existing and existing.get('shared_program_id'):
+            from .order_flow import accept_production
+            try:
+                accept_production(existing, fields)
+            except ValueError as exc:
+                return None, str(exc)
     r = _coll.update_one({"_id": oid}, {"$set": fields})
     if r.matched_count != 1:
         return None, "plan not found"

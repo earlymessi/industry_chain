@@ -94,10 +94,16 @@ def read_para(PATH1, PATH2, PATH3):
     vcapacity = extract_col(3).reshape(-1, 1)  # 保持二维结构
     vfixcost = extract_col(4)
     vvarcost = extract_col(5)
+    vehicle_available = (other[:len(vcapacity), 6].astype(float) if other.shape[1] > 6
+                         else np.zeros(len(vcapacity)))
+    vehicle_available = np.where(np.isnan(vehicle_available), 0.0, vehicle_available)
+    if not np.isfinite(vehicle_available).all() or np.any(vehicle_available < 0):
+        raise ValueError('车辆可用时间必须为非负有限小时数')
     occupy = np.dot(pallet.T, produce).T
     return (
         {'timespan':timespan,'X': X, 'produce': produce,'timewindows': timewindows,
-         'takt':takt,'pc':  pc, 'pallet': pallet, 'vcapacity': vcapacity, 'vfixcost':vfixcost,  'vvarcost':vvarcost,'occupy':occupy}
+         'takt':takt,'pc':  pc, 'pallet': pallet, 'vcapacity': vcapacity, 'vfixcost':vfixcost,  'vvarcost':vvarcost,'occupy':occupy,
+         'vehicle_available':vehicle_available}
     )
 
 # 示例调用

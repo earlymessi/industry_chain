@@ -1,0 +1,107 @@
+[
+  {
+    "step": "known ready program",
+    "ok": true,
+    "detail": "units=10"
+  },
+  {
+    "step": "activate 10台 program",
+    "ok": true,
+    "detail": "orders_80813575e86d4157873dd1c45bea6d75"
+  },
+  {
+    "step": "API /api/order-flow",
+    "ok": true,
+    "detail": "units=10 orders=[{'order_id': '1001', 'customer_id': '101'}, {'order_id': '1002', 'customer_id': '102'}]"
+  },
+  {
+    "step": "API assembly stage",
+    "ok": true,
+    "detail": "units=10"
+  },
+  {
+    "step": "API delivery stage",
+    "ok": true,
+    "detail": "units=10"
+  },
+  {
+    "step": "API outsourced parts",
+    "ok": true,
+    "detail": "n=11 summary={'total_parts': 11, 'total_suppliers': 6, 'active_deliveries': 0, 'pending_deliveries': 0, 'shortage_alerts': 0}"
+  },
+  {
+    "step": "asm units==flow",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "step": "del units==flow",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "step": "asm.shared_program",
+    "ok": true,
+    "detail": "orders_80813575e86d4157873dd1c45bea6d75"
+  },
+  {
+    "step": "del.shared_program",
+    "ok": true,
+    "detail": "orders_80813575e86d4157873dd1c45bea6d75"
+  },
+  {
+    "step": "from_supply identical hash reuse",
+    "ok": true,
+    "detail": "id=orders_80813575e86d4157873dd1c45bea6d75 units=10"
+  },
+  {
+    "step": "rebuild 6+6=12 exact windows",
+    "ok": true,
+    "detail": "units=12 id=orders_862e918a8d4744389e1311370dc4e9aa"
+  },
+  {
+    "step": "12台 assembly sync",
+    "ok": true,
+    "detail": "units=12 tasks=108"
+  },
+  {
+    "step": "12台 delivery sync",
+    "ok": true,
+    "detail": "units=12 tasks=4"
+  },
+  {
+    "step": "12台 production plans",
+    "ok": true,
+    "detail": "['6b0a8ff30f09a4b50007dd24']"
+  },
+  {
+    "step": "12台 stock cover",
+    "ok": true,
+    "detail": "short=[]"
+  },
+  {
+    "step": "restored UI baseline 10台",
+    "ok": true,
+    "detail": "id=orders_80813575e86d4157873dd1c45bea6d75"
+  },
+  {
+    "step": "error program seen",
+    "ok": false,
+    "detail": "orders_6134142c0f3b4e79b588d57139ae76ce: 交付 · 上海经销商在已知资源/日历/物料/时窗下无可行安排：交付 · 上海经销商无法满足客户硬时间窗"
+  },
+  {
+    "step": "error program seen",
+    "ok": false,
+    "detail": "orders_b98613f88938494a9967c78be00b6ee9: 交付 · 上海经销商在已知资源/日历/物料/时窗下无可行安排：交付 · 上海经销商无法满足客户硬时间窗"
+  },
+  {
+    "step": "error program seen",
+    "ok": false,
+    "detail": "orders_bb9deb436975445d98af4616e16bb812: 存在无法整批装载或单位不匹配的配送需求，请确认拆批或车辆"
+  },
+  {
+    "step": "error program seen",
+    "ok": false,
+    "detail": "orders_e88c43efdd8d4d0cb7115c47bcdbc24b: 当前组装批次须为1至100台；请明确拆批"
+  }
+]

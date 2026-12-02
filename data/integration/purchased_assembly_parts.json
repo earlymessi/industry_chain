@@ -73,6 +73,14 @@
       "safety_stock": 30
     },
     {
+      "id": "foam_corner",
+      "name": "泡沫护角",
+      "category": "外购",
+      "supplier": "包装材料供应商",
+      "workstation": "打包入库",
+      "safety_stock": 20
+    },
+    {
       "id": "packing_box",
       "name": "包装箱",
       "category": "外购",

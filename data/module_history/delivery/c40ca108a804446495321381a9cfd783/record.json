@@ -1,0 +1,17 @@
+{
+  "id": "c40ca108a804446495321381a9cfd783",
+  "module": "delivery",
+  "name": "冰箱订单计划（海尔 BCD-320WDPT 三门冰箱、海尔 BCD-450WDPG 对开门冰箱、海尔 BCD-520WICP 变频十字门冰箱）",
+  "created_at": "2026-11-28T14:44:58.289215+00:00",
+  "version": "c17137769775a7f7459c1caf58b9bbb12ef682ef9d312daa83e6779136579c9a",
+  "shared_program_id": "orders_bccfed375d3c4b6a9ef746f7c7a1103e",
+  "native_history_id": null,
+  "algorithm": "订单时间窗配送排程",
+  "units": 400,
+  "task_count": 15,
+  "compatible": true,
+  "span_minutes": 9159.466666666667,
+  "duration_minutes": 6279.466666666667,
+  "deleted_at": "2026-12-01T10:28:40.431163+00:00",
+  "deletion_reason": "replaced_by_production_recipe_v2"
+}

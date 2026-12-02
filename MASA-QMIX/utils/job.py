@@ -13,7 +13,7 @@ class Jobs:
         jobs_names = ["外壳组装", "压缩机安装", "制冷系统", "管道连接", "电气系统", "门体安装", "密封处理", "质量检测", "包装入库"]
         jobs_times = [10, 10, 15, 4, 6, 2, 2, 10, 15]
         for i in range(len(jobs_names)):
-            temp_object = Job(i, jobs_codes[i], jobs_times[i], jobs_times[i])
+            temp_object = Job(i, jobs_codes[i], jobs_names[i], jobs_times[i])
             self.jobs_object_list.append(temp_object)
 
     # 保留的jobs有哪些，因为不同保障位置的jobs不同

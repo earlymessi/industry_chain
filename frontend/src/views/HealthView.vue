@@ -27,7 +27,7 @@
             <el-table :data="limitsTable" size="small" max-height="520">
               <el-table-column prop="mid" label="Machine" width="110" />
               <el-table-column prop="power" label="功率(kW)" width="100" align="right" />
-              <el-table-column prop="limit" label="红线阈值(h)" width="110" align="right" />
+              <el-table-column label="红线阈值（分钟）" width="150" align="right"><template #default="{row}">{{ $minutes(row.limit) }}</template></el-table-column>
             </el-table>
           </el-card>
         </el-col>
@@ -54,19 +54,19 @@
                 <template #default="{ row }">M-{{ row.machine }}</template>
               </el-table-column>
               <el-table-column label="时段(Start-End)" min-width="140">
-                <template #default="{ row }">T{{ row.start }} → T{{ row.end }}</template>
+                <template #default="{ row }">{{ $at(row.start) }} → {{ $at(row.end) }}</template>
               </el-table-column>
-              <el-table-column label="连续工作(h)" width="110" align="right">
-                <template #default="{ row }">{{ row.duration.toFixed(1) }}</template>
+              <el-table-column label="连续工作（分钟）" width="110" align="right">
+                <template #default="{ row }">{{ $minutes(row.duration) }}</template>
               </el-table-column>
-              <el-table-column label="阈值(h)" width="90" align="right">
-                <template #default="{ row }">{{ row.limit.toFixed(1) }}</template>
+              <el-table-column label="阈值（分钟）" width="90" align="right">
+                <template #default="{ row }">{{ $minutes(row.limit) }}</template>
               </el-table-column>
               <el-table-column label="达到阈值时刻" width="120" align="right">
-                <template #default="{ row }">T{{ (row.start + row.limit).toFixed(1) }}</template>
+                <template #default="{ row }">{{ $at(row.start + row.limit) }}</template>
               </el-table-column>
               <el-table-column label="超标时长" width="100" align="right">
-                <template #default="{ row }">+{{ (row.duration - row.limit).toFixed(1) }}h</template>
+                <template #default="{ row }">+{{ $minutes(row.duration - row.limit) }}分钟</template>
               </el-table-column>
               <el-table-column label="操作" width="140">
                 <template #default="{ row }">
@@ -84,6 +84,7 @@
 </template>
 
 <script setup>
+import { at, formatMinutes, minutes, originOf, axis, context } from '../utils/businessTime'
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { jsPDF } from 'jspdf'
@@ -154,9 +155,9 @@ function analyze() {
 }
 
 function generatePDF(w) {
-  const overload = (w.duration - w.limit).toFixed(1)
-  const reachTime = (w.start + w.limit).toFixed(1)
-  const now = new Date().toLocaleString()
+  const overload = formatMinutes(w.duration - w.limit)
+  const reachTime = at(w.start + w.limit)
+  const now = new Date().toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})
 
   const doc = new jsPDF()
   doc.setFontSize(22)
@@ -165,7 +166,7 @@ function generatePDF(w) {
 
   doc.setFontSize(14)
   doc.setTextColor(0, 0, 0)
-  doc.text(`Severity: HIGH (Overload by ${overload}h)`, 20, 40)
+  doc.text(`Severity: HIGH (Overload by ${overload} min)`, 20, 40)
 
   doc.setLineWidth(0.5)
   doc.line(20, 45, 190, 45)
@@ -173,17 +174,17 @@ function generatePDF(w) {
   doc.setFontSize(12)
   doc.text(`Issue Date: ${now}`, 20, 55)
   doc.text(`Target Machine: M-${w.machine}`, 20, 65)
-  doc.text(`Work Interval: T${w.start} to T${w.end}`, 20, 75)
+  doc.text(`Work Interval: ${at(w.start)} to ${at(w.end)}`, 20, 75)
 
   doc.line(20, 85, 190, 85)
   doc.text('WEAR & TEAR ANALYSIS:', 20, 95)
-  doc.text(`- Safe Limit: ${w.limit} hours`, 20, 105)
+  doc.text(`- Safe Limit: ${formatMinutes(w.limit)} min`, 20, 105)
   doc.setFont(undefined, 'bold')
-  doc.text(`- Threshold Reached At: T${reachTime} (System Time)`, 20, 115)
+  doc.text(`- Threshold Reached At: ${reachTime} (Beijing Time)`, 20, 115)
   doc.setFont(undefined, 'normal')
-  doc.text(`- Actual Runtime: ${w.duration.toFixed(1)} hours`, 20, 125)
+  doc.text(`- Actual Runtime: ${formatMinutes(w.duration)} min`, 20, 125)
   doc.setTextColor(220, 53, 69)
-  doc.text(`- Threshold Exceeded By: ${overload} hours`, 20, 135)
+  doc.text(`- Threshold Exceeded By: ${overload} min`, 20, 135)
 
   doc.setTextColor(150)
   doc.setFontSize(10)

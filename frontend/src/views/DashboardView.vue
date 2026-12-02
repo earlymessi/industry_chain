@@ -72,12 +72,12 @@
           </el-select>
         </el-col>
         <el-col :span="5">
-          <div class="field-label">仿真倍速（1 分≈N 排程 h）</div>
-          <el-select v-model="simSpeed" style="width: 100%" :disabled="execution.status === 'running'">
-            <el-option :value="60" label="默认 60（1分=1h）" />
+          <div class="field-label">仿真倍速（模拟分钟 / 实际分钟）</div>
+          <el-select v-model="simSpeed" style="width: 100%" @change="changeSimSpeed">
+            <el-option :value="60" label="默认 ×60（1分钟=60模拟分钟）" />
             <el-option :value="1" label="实时 1（1h=1h）" />
-            <el-option :value="300" label="快进 300（1分=5h）" />
-            <el-option :value="-1" label="立即完成（演示）" />
+            <el-option :value="300" label="快进 ×300（1分钟=300模拟分钟）" />
+            <el-option :value="-1" label="立即完成（演示）" :disabled="['running','paused'].includes(execution.status)" />
           </el-select>
         </el-col>
         <el-col :span="5">
@@ -108,7 +108,7 @@
         <el-descriptions-item label="计划">{{ mesPlanName }}</el-descriptions-item>
         <el-descriptions-item label="算法">{{ mesSolverName }}</el-descriptions-item>
         <el-descriptions-item label="仿真时刻">
-          {{ fmt(unifiedSimTime) }} h / {{ fmt(unifiedMakespan) }} h
+          {{ $at(unifiedSimTime) }} · 已模拟 {{ $minutes(unifiedSimTime) }} / {{ $minutes(unifiedMakespan) }} 分钟
         </el-descriptions-item>
         <el-descriptions-item label="状态">{{ executionStatusLabel }}</el-descriptions-item>
       </el-descriptions>
@@ -159,7 +159,7 @@
           <div class="h">异常重排</div>
           <div class="spacer" />
           <el-tag v-if="execution.status === 'running' || execution.status === 'paused'" type="success" effect="plain">
-            仿真 {{ fmt(execution.sim_time) }} h
+            仿真 {{ $at(execution.sim_time) }}
           </el-tag>
         </div>
       </template>
@@ -184,6 +184,7 @@
           <div class="h">数字孪生车间</div>
         </div>
       </template>
+      <div v-if="unifiedMakespan > 0" class="field-label">MES执行进度</div>
       <el-progress
         v-if="unifiedMakespan > 0"
         :percentage="mesProgressPercent"
@@ -194,6 +195,11 @@
         :machines="twinMachines"
         :agvs="twinAux.agvs"
         :staff="twinAux.staff"
+        :paths="twinMotion.paths"
+        :sim-time="unifiedSimTime"
+        :notices="twinMotion.notices"
+        :running="execution.status==='running'"
+        v-model:clear-motion="clearMotion"
       />
       <el-row :gutter="12" class="mt">
         <el-col :lg="12" :md="24">
@@ -203,7 +209,7 @@
               <el-table-column prop="id" label="ID" width="70" />
               <el-table-column prop="status" label="状态" width="90">
                 <template #default="{ row }">
-                  <el-tag :type="row.status === 'running' ? 'success' : 'info'">{{ row.status }}</el-tag>
+                  <el-tag :type="row.status === 'running' ? 'success' : row.status==='transfer'?'warning':'info'">{{row.status==='running'?'加工':row.status==='transfer'?'入站转运':'空闲'}}</el-tag>
                 </template>
               </el-table-column>
               <el-table-column prop="current_job" label="当前工单" min-width="120" />
@@ -215,7 +221,7 @@
             <template #header><div class="h2">AGV 车队</div></template>
             <el-table :data="twinAux.agvs" size="small" max-height="280">
               <el-table-column prop="id" label="AGV" width="70" />
-              <el-table-column prop="status" label="状态" />
+              <el-table-column label="状态"><template #default="{row}">{{row.status==='loading'?'装载中':row.status==='unloading'?'卸货中':row.moving?(row.loaded?'载货行驶':'空驶取货'):'待命'}}</template></el-table-column>
             </el-table>
           </el-card>
         </el-col>
@@ -225,7 +231,7 @@
             <el-table :data="twinAux.staff" size="small" max-height="280" empty-text="当前时刻无派工">
               <el-table-column prop="name" label="姓名" width="72" />
               <el-table-column label="机台" width="72">
-                <template #default="{ row }">M{{ row.machine_id }}</template>
+                <template #default="{ row }">{{row.machine_id==null?'待命':`M${row.machine_id}`}}</template>
               </el-table-column>
               <el-table-column prop="job_name" label="工单" min-width="90" />
               <el-table-column label="技能" min-width="90">
@@ -244,8 +250,8 @@
         <el-descriptions :column="2" border size="small">
           <el-descriptions-item label="来源计划">{{ readinessInfo.plan_name }}</el-descriptions-item>
           <el-descriptions-item label="可组装台数">{{ readinessInfo.product_units }}</el-descriptions-item>
-          <el-descriptions-item label="状态">{{ readinessInfo.status === 'ready' ? '待组装' : '已消费' }}</el-descriptions-item>
-          <el-descriptions-item label="MES Makespan">{{ readinessInfo.mes_makespan_h }} h</el-descriptions-item>
+          <el-descriptions-item label="状态">{{ readinessInfo.status === 'ready' ? '待组装' : readinessInfo.status === 'planned' ? '计划齐套' : '已消费' }}</el-descriptions-item>
+          <el-descriptions-item label="MES历时（分钟）">{{ $minutes(readinessInfo.mes_makespan_h) }}</el-descriptions-item>
         </el-descriptions>
         <el-table :data="readinessInfo.self_made_parts || []" size="small" class="mt" max-height="280">
           <el-table-column prop="job_name" label="生产工件" min-width="120" />
@@ -278,6 +284,9 @@ import {
   loadImpactAssessmentForPlan,
 } from '../utils/planScheduleSync'
 import { buildMachinesFromGantt } from '../utils/digitalTwinFromGantt'
+import {useSimulationClock} from '../composables/useSimulationClock'
+import {buildTwinMotion,sampleActor} from '../utils/twinMotion'
+import {motionWindows} from '../utils/motionClock'
 
 const store = useResultsStore()
 const workContext = useWorkContextStore()
@@ -286,8 +295,11 @@ const router = useRouter()
 
 const stats = ref({})
 const layoutMachines = ref([])
-const twinAux = ref({ agvs: [], staff: [] })
+const twinMotion=ref({agvs:[],staff:[],paths:[],notices:[]})
+const twinReadyKey=ref('')
 const execution = ref({ status: 'idle' })
+const smoothSimTime=useSimulationClock(execution)
+const twinAux=computed(()=>({agvs:twinMotion.value.agvs.map(a=>sampleActor(a,unifiedSimTime.value)),staff:twinMotion.value.staff.map(a=>sampleActor(a,unifiedSimTime.value))}))
 const readinessInfo = ref(null)
 const readinessDialogVisible = ref(false)
 const lastExecutionStatus = ref('idle')
@@ -296,6 +308,7 @@ const plans = ref([])
 const selectedPlanId = ref('')
 const selectedSolverId = ref('')
 const simSpeed = ref(60)
+const clearMotion=ref(true)
 let timer = null
 
 const scheduledPlans = computed(() =>
@@ -342,7 +355,7 @@ const executionTagType = computed(() => {
 const simSpeedLabel = computed(() => {
   const speed = Number(execution.value.sim_speed)
   if (speed < 0) return '立即完成（演示）'
-  return `×${speed}`
+  return `设定 ×${speed}${execution.value.motion_windows?.length?' · 搬运/步行时整体慢放':''}`
 })
 
 const showMesContext = computed(
@@ -389,9 +402,7 @@ const displayGantt = computed(() => {
 
 /** 与上方甘特红线使用同一仿真时刻 */
 const unifiedSimTime = computed(() => {
-  if (execution.value.status === 'running' || execution.value.status === 'paused') {
-    return Number(execution.value.sim_time) || 0
-  }
+  if (['running','paused','completed'].includes(execution.value.status))return smoothSimTime.value
   return 0
 })
 
@@ -407,14 +418,15 @@ const unifiedMakespan = computed(() => {
 const mesProgressPercent = computed(() => {
   const total = unifiedMakespan.value
   if (total <= 0) return 0
-  return Math.min(100, Math.max(0, (unifiedSimTime.value / total) * 100))
+  return Math.round(Math.min(100, Math.max(0, (unifiedSimTime.value / total) * 100)) * 10) / 10
 })
 
 const twinMachines = computed(() =>
   buildMachinesFromGantt(displayGantt.value, unifiedSimTime.value, layoutMachines.value),
 )
 
-watch([selectedPlanId, selectedSolverId, () => execution.value.status, displayGantt], () => {
+const twinSourceKey=computed(()=>JSON.stringify([selectedPlanId.value,selectedSolverId.value,displayGantt.value,layoutMachines.value]))
+watch(twinSourceKey, () => {
   if (showMesContext.value) fetchTwinAuxiliary()
 })
 
@@ -473,8 +485,11 @@ async function loadReadinessLatest() {
 }
 
 async function loadExecution() {
+  const request=++executionRequest
   const prev = lastExecutionStatus.value
   const { data } = await api.get('/api/execution/state')
+  if(request!==executionRequest)return
+  if(data?.updated_at_wall&&execution.value.updated_at_wall&&Date.parse(data.updated_at_wall)<Date.parse(execution.value.updated_at_wall))return
   execution.value = data || { status: 'idle' }
   lastExecutionStatus.value = execution.value.status || 'idle'
   if (data?.status && data.status !== 'idle') {
@@ -510,47 +525,52 @@ async function fetchLayout() {
   }
 }
 
-/** 仅拉取 AGV/人员位置；机台状态由甘特本地计算，与 MES 一致 */
-async function fetchTwinAuxiliary() {
+/** 计划变化时加载搬运路径；逐帧位置由同一个 MES 仿真时钟计算。 */
+let twinRequest=0,twinLoadedKey=''
+async function fetchTwinAuxiliary(force=false) {
   if (!showMesContext.value) {
-    twinAux.value = { agvs: [], staff: [] }
+    twinMotion.value = { agvs: [], staff: [],paths:[],notices:[] }
+    twinLoadedKey='';twinReadyKey.value=''
     return
   }
+  const key=twinSourceKey.value
+  if(!force&&key===twinLoadedKey)return
+  const request=++twinRequest
+  twinLoadedKey=key
   try {
-    const { data } = await api.get('/api/digital_twin/snapshot', {
-      params: twinSnapshotParams(),
-    })
-    twinAux.value = {
-      agvs: data?.agvs || [],
-      staff: data?.staff || [],
-    }
+    const [plan,staff,config]=await Promise.all([api.post('/api/logistics/plan',displayGantt.value),api.get('/api/staff/list'),api.get('/api/resources/config')])
+    if(request!==twinRequest)return
+    twinMotion.value=buildTwinMotion(displayGantt.value,layoutMachines.value,plan.data,staff.data,config.data.agv_travel_times||[])
+    twinReadyKey.value=key
   } catch {
-    twinAux.value = { agvs: [], staff: [] }
+    if(request!==twinRequest)return
+    twinLoadedKey=''
+    twinMotion.value = { agvs: [], staff: [],paths:[],notices:['搬运路径加载失败，请刷新'] }
   }
 }
 
-function twinSnapshotParams() {
-  const ex = execution.value
-  if (ex?.status === 'running' || ex?.status === 'paused' || ex?.status === 'completed') {
-    return {}
-  }
-  if (selectedPlanId.value && selectedSolverId.value) {
-    return {
-      plan_id: selectedPlanId.value,
-      solver_id: selectedSolverId.value,
-      sim_time: unifiedSimTime.value,
-    }
-  }
-  return {}
-}
+let motionClockRequest=0
+const clockProfile=computed(()=>clearMotion.value?motionWindows(twinMotion.value):[])
+watch(()=>JSON.stringify([execution.value.plan_id,execution.value.status,clockProfile.value,twinReadyKey.value,twinSourceKey.value]),async()=>{
+  if(!['running','paused'].includes(execution.value.status)||twinReadyKey.value!==twinSourceKey.value)return
+  const windows=clockProfile.value
+  if(JSON.stringify(execution.value.motion_windows||[])===JSON.stringify(windows))return
+  const request=++motionClockRequest
+  executionRequest++
+  try{
+    const {data}=await api.post('/api/execution/motion-clock',{plan_id:execution.value.plan_id,windows})
+    if(request===motionClockRequest)execution.value=data
+  }catch(e){if(request===motionClockRequest)ElMessage.error(e.response?.data?.detail||'同步慢放配置失败')}
+})
 
-async function refreshAll() {
+let executionRequest=0
+async function refreshAll(force=false) {
   loading.value = true
   try {
     await loadExecution()
     const [s] = await Promise.all([
       api.get('/api/dashboard/stats'),
-      fetchTwinAuxiliary(),
+      fetchTwinAuxiliary(Boolean(force)),
     ])
     stats.value = s.data || {}
   } finally {
@@ -560,6 +580,7 @@ async function refreshAll() {
 
 function syncStoreFromPlan(planId, solverId, execData) {
   const plan = plans.value.find((p) => p._id === planId)
+  if (plan) store.setTimeContext(plan)
   store.currentPlanInput = execData?.jobs_snapshot || plan?.jobs || plan?.plan_input || []
   store.currentPlanId = planId
   store.currentPlanName = plan?.plan_name || ''
@@ -588,6 +609,7 @@ function syncStoreFromPlan(planId, solverId, execData) {
 }
 
 async function startExecution() {
+  executionRequest++
   try {
     const { data } = await api.post('/api/execution/start', {
       plan_id: selectedPlanId.value,
@@ -612,6 +634,7 @@ async function startExecution() {
 }
 
 async function completeNow() {
+  executionRequest++
   try {
     const { data } = await api.post('/api/execution/complete-now')
     execution.value = data
@@ -627,6 +650,7 @@ async function completeNow() {
 }
 
 function onRescheduled(resultBundle) {
+  executionRequest++
   if (resultBundle?.production_execution) {
     execution.value = resultBundle.production_execution
     syncStoreFromPlan(
@@ -680,18 +704,28 @@ function onRescheduled(resultBundle) {
 }
 
 async function pauseExecution() {
+  executionRequest++
   const { data } = await api.post('/api/execution/pause')
   execution.value = data
   await refreshAll()
 }
 
+async function changeSimSpeed(value){
+  if(!['running','paused'].includes(execution.value.status)||value<=0)return
+  executionRequest++
+  try{execution.value=(await api.post('/api/execution/speed',{sim_speed:value})).data}
+  catch(e){simSpeed.value=execution.value.sim_speed;ElMessage.error(e.response?.data?.detail||e.message)}
+}
+
 async function resumeExecution() {
+  executionRequest++
   const { data } = await api.post('/api/execution/resume')
   execution.value = data
   await refreshAll()
 }
 
 async function resetExecution() {
+  executionRequest++
   await api.post('/api/execution/reset')
   execution.value = { status: 'idle' }
   store.clearRescheduleSnapshot()
@@ -744,6 +778,7 @@ watch(
 )
 
 onUnmounted(() => {
+  twinRequest++;executionRequest++;motionClockRequest++
   if (timer) clearInterval(timer)
 })
 </script>

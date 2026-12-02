@@ -13,7 +13,7 @@ const PRODUCTION_SLUGS = new Set([
 ])
 
 export function productionPath(slug) {
-  return `/home/production/${slug}`
+  return `/home/production/${slug==='compare'?'dashboard':slug}`
 }
 
 /** 将旧版 /dashboard 等路径规范为 Hub 嵌套生产路径 */

@@ -133,7 +133,7 @@ def readinf(i):
                                      global_vars['occupy'], global_vars['Re'], global_vars['Rd'])
     GDTW, GSI, GPT, GPN = S3_groupDPtime.S3_groupDPtime(G, DBT, global_vars['produce'], global_vars['timespan'],
                                                         global_vars['X'], global_vars['takt'])
-    GST, GFT, GDT, stockoccupy = S3_PLadjustment.S3_PLadjustment(G, GPT, GPN, GSI, GDTW, global_vars['pallet'])
+    GST, GFT, GDT, stockoccupy = S3_PLadjustment.S3_PLadjustment(G, GPT, GPN, GSI, GDTW, global_vars['pallet'], global_vars.get('vehicle_available'))
 
     # np.savez('data.npz', array1=G, array2=DBT, array3=GDTW, array4=GSI, array5=GPT, array6=GPN, array7=GST, array8=GFT,
     #          array9=GDT, array10=stockoccupy)

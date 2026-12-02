@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { setContext, context } from '../utils/businessTime'
 import {
   hydrateImpactFromSources,
   pickActiveImpactReport,
@@ -13,6 +14,8 @@ export const useResultsStore = defineStore('results', {
     currentPlanInput: null,
     currentPlanName: '',
     currentPlanId: '',
+    currentPlanOriginAt: context.origin,
+    currentTimeUnit: 'hours',
     /** 最近一次排程使用的策略模板（报表默认排序依据） */
     lastStrategyId: '',
     lastStrategyName: '',
@@ -33,6 +36,11 @@ export const useResultsStore = defineStore('results', {
     activeRescheduleResults: (s) => s.lastRescheduleResults || s.results,
   },
   actions: {
+    setTimeContext(plan) {
+      const value = setContext(plan)
+      this.currentPlanOriginAt = value.origin
+      this.currentTimeUnit = value.unit
+    },
     setResults(data) {
       this.results = data
     },

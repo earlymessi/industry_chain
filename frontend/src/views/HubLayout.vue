@@ -80,6 +80,10 @@
               <HubMenuIcon tone="supply"><Monitor /></HubMenuIcon>
               <span>订单看板</span>
             </el-menu-item>
+            <el-menu-item index="/home/supply-chain/database">
+              <HubMenuIcon tone="supply"><List /></HubMenuIcon>
+              <span>数据中心</span>
+            </el-menu-item>
             <el-menu-item index="/home/supply-chain/order-input">
               <HubMenuIcon tone="supply"><EditPen /></HubMenuIcon>
               <span>信息录入</span>
@@ -110,10 +114,6 @@
             <el-menu-item index="/home/production/aps">
               <HubMenuIcon tone="production"><Calendar /></HubMenuIcon>
               <span>智能排程</span>
-            </el-menu-item>
-            <el-menu-item index="/home/production/compare">
-              <HubMenuIcon tone="production"><DataAnalysis /></HubMenuIcon>
-              <span>方案对比</span>
             </el-menu-item>
             <el-menu-item index="/home/production/reports">
               <HubMenuIcon tone="production"><DataAnalysis /></HubMenuIcon>
@@ -160,17 +160,9 @@
               <HubMenuIcon tone="assembly"><Box /></HubMenuIcon>
               <span>物料管理</span>
             </el-menu-item>
-            <el-menu-item index="/home/assembly/gantt">
-              <HubMenuIcon tone="assembly"><Calendar /></HubMenuIcon>
-              <span>甘特图</span>
-            </el-menu-item>
             <el-menu-item index="/home/assembly/charts">
               <HubMenuIcon tone="assembly"><DataAnalysis /></HubMenuIcon>
               <span>数据统计</span>
-            </el-menu-item>
-            <el-menu-item index="/home/assembly/dynamic">
-              <HubMenuIcon tone="assembly"><VideoPlay /></HubMenuIcon>
-              <span>动态演示</span>
             </el-menu-item>
           </el-sub-menu>
 
@@ -226,6 +218,7 @@
       <el-header class="header">
         <div class="header-left">
           <div class="route-title">{{ pageTitle }}</div>
+          <div v-if="assemblySubtitle" class="route-subtitle">{{ assemblySubtitle }}</div>
         </div>
         <div class="header-right">
           <div v-if="moduleStatusLabel" class="system-status">
@@ -297,10 +290,12 @@ import { api } from '../api/client'
 import AgentChatPanel from '../components/AgentChatPanel.vue'
 import HubMenuIcon from '../components/HubMenuIcon.vue'
 import { useAssistantStore } from '../stores/useAssistantStore'
+import { assemblyHeaderSubtitle } from '../stores/assemblyHeader'
 
 const route = useRoute()
 const router = useRouter()
 const assistantStore = useAssistantStore()
+const assemblySubtitle = assemblyHeaderSubtitle
 
 const activeModule = computed(() => {
   if (route.path.startsWith('/home/production')) return 'production'
@@ -341,7 +336,6 @@ const routeTitleMap = {
   '/home/production/dashboard': '生产看板',
   '/home/production/database': '数据中心',
   '/home/production/aps': '智能排程',
-  '/home/production/compare': '方案对比',
   '/home/production/assistant': '智能助手',
   '/home/production/reports': '分析报表',
   '/home/production/energy': '能耗管控调度',
@@ -350,13 +344,13 @@ const routeTitleMap = {
   '/home/production/staffing': '人员负荷调度',
   '/home/production/materials': '加工物料调度',
   '/home/supply-chain/dashboard': '订单看板',
+  '/home/supply-chain/database': '供应链数据中心',
   '/home/supply-chain/order-input': '信息录入',
   '/home/supply-chain/orders': '订单管理',
   '/home/supply-chain/params': '参数设置',
   '/home/assembly/database': '组装数据中心',
   '/home/assembly/dashboard': '组装看板',
   '/home/assembly/materials': '物料管理',
-  '/home/assembly/gantt': '甘特图',
   '/home/assembly/charts': '数据统计',
   '/home/assembly/dynamic': '动态演示',
   '/home/logistics-resource/database': '配送数据中心',
@@ -397,7 +391,7 @@ let timer = null
 let versionTimer = null
 
 function tick() {
-  currentTime.value = new Date().toLocaleString()
+  currentTime.value = new Date().toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})
 }
 
 function onProductionOpen() {
@@ -712,8 +706,9 @@ onUnmounted(() => {
   box-shadow: 0 1px 4px rgba(0, 21, 41, 0.08);
 }
 
-.header-left { display: flex; align-items: center; gap: 12px; }
+.header-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .route-title { margin: 0; font-weight: 700; color: #303133; font-size: 15px; }
+.route-subtitle { color: #667991; font-size: 13px; font-weight: 400; max-width: 42vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .header-right { display: flex; align-items: center; gap: 18px; color: #606266; font-size: 13px; }
 .system-status { display: flex; align-items: center; gap: 8px; }
 .status-dot {

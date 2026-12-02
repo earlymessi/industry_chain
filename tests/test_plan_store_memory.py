@@ -21,3 +21,13 @@ def test_seed_default_e2e_plans():
     configure(InMemoryPlanCollection())
     ids = seed_default_e2e_plans([])
     assert ids.get("E2E-Persist-Base")
+
+
+def test_deleted_plan_leaves_catalog_but_pinned_id_remains_readable(monkeypatch):
+    from bson import ObjectId
+    collection=InMemoryPlanCollection()
+    monkeypatch.setattr(plan_store,'_coll',collection)
+    doc,_=plan_store.create_plan(plan_name='pinned',jobs=[])
+    collection.update_one({'_id':ObjectId(doc['id'])},{'$set':{'deleted_at':'2026-12-01'}})
+    assert plan_store.list_plans()[0]==[]
+    assert plan_store.get_plan(doc['id'])[0]['plan_name']=='pinned'

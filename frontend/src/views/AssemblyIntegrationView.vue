@@ -27,17 +27,29 @@
           <div class="h">当前批次齐套明细</div>
           <div class="row-actions">
             <el-button link type="primary" @click="go('/home/outsourced-supply')">外协调度</el-button>
-            <el-tag v-if="readiness" :type="readiness.status === 'ready' ? 'success' : 'info'" size="small">
+            <el-tag v-if="readiness && !planKitting" :type="readiness.status === 'ready' ? 'success' : 'info'" size="small">
             {{ readiness.status === 'ready' ? '待组装' : '已消费' }}
             </el-tag>
           </div>
         </div>
       </template>
-      <template v-if="readiness">
+      <template v-if="planKitting">
+        <el-descriptions :column="3" border size="small" class="mb12"><el-descriptions-item label="订单计划">{{planKitting.plan_name}}</el-descriptions-item><el-descriptions-item label="本批组装">{{planKitting.units}}台</el-descriptions-item><el-descriptions-item label="状态">{{planKitting.status==='shortage'?'有供给缺口':planKitting.status==='scheduled'?'已排程（计划）':'需求已生成'}}</el-descriptions-item></el-descriptions>
+        <el-table :data="planKitting.parts" size="small" max-height="420" stripe>
+          <el-table-column prop="name" label="部件" min-width="140" />
+          <el-table-column label="来源" width="85"><template #default="{row}">{{row.kind==='make'?'自制':'外协'}}</template></el-table-column>
+          <el-table-column prop="site" label="供给工厂/供应商" min-width="160" />
+          <el-table-column label="需求"><template #default="{row}">{{row.quantity}}{{row.uom}}</template></el-table-column>
+          <el-table-column prop="available_quantity" label="计划可供" />
+          <el-table-column label="缺口"><template #default="{row}"><span :style="{color:row.shortage>0?'#f56c6c':''}">{{row.shortage}}</span></template></el-table-column>
+          <el-table-column label="预计到货" min-width="165"><template #default="{row}">{{row.arrival_at?formatTime(row.arrival_at):'等待生产排程'}}</template></el-table-column>
+        </el-table>
+      </template>
+      <template v-else-if="readiness">
         <el-descriptions :column="4" border size="small" class="mb12">
           <el-descriptions-item label="来源计划">{{ readiness.plan_name }}</el-descriptions-item>
           <el-descriptions-item label="可组装台数">{{ readiness.product_units }} 台</el-descriptions-item>
-          <el-descriptions-item label="MES Makespan">{{ readiness.mes_makespan_h }} h</el-descriptions-item>
+          <el-descriptions-item label="MES历时（分钟）">{{ $minutes(readiness.mes_makespan_h) }}</el-descriptions-item>
           <el-descriptions-item label="完工时间">{{ formatTime(readiness.mes_completed_at) }}</el-descriptions-item>
         </el-descriptions>
         <el-row :gutter="16">
@@ -89,7 +101,7 @@ import SupplyChainPanorama from '../components/SupplyChainPanorama.vue'
 
 const router = useRouter()
 const refreshing = ref(false)
-const readiness = ref(null)
+const readiness = ref(null),planKitting=ref(null)
 const execution = ref({ status: 'idle' })
 const supplyChain = ref(null)
 const purchasedCatalog = ref({ parts: [] })
@@ -156,7 +168,7 @@ const purchasedOverview = computed(() => {
 function formatTime(iso) {
   if (!iso) return '—'
   try {
-    return new Date(iso).toLocaleString('zh-CN', { hour12: false })
+    return new Date(iso).toLocaleString('zh-CN', { timeZone:'Asia/Shanghai', hour12: false })
   } catch {
     return iso
   }
@@ -168,10 +180,14 @@ function go(path) {
 
 async function loadReadiness() {
   try {
+    const flow=(await api.get('/api/order-flow')).data
+    if(flow._id){planKitting.value=(await api.get('/api/order-flow/assembly-materials')).data;readiness.value=null;return}
+    planKitting.value=null
     const { data } = await api.get('/api/integrations/readiness/last')
     readiness.value = data
   } catch {
     readiness.value = null
+    planKitting.value = null
   }
 }
 

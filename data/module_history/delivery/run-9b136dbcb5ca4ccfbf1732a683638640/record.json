@@ -1,0 +1,15 @@
+{
+  "id": "run-9b136dbcb5ca4ccfbf1732a683638640",
+  "module": "delivery",
+  "name": "配送 20261126 205224",
+  "created_at": "2026-11-26T12:52:24.243327+00:00",
+  "version": "415ffbea156400f33dcf5bcbb8b58bc0818efad4588bd315ba9ab527ec8407c4",
+  "algorithm": "CCDR-PSO + MO-ALNS",
+  "units": 10.0,
+  "task_count": 4,
+  "route_count": 1,
+  "compatible": true,
+  "duration_minutes": 546.3342413680989,
+  "deleted_at": "2026-12-01T10:28:40.488008+00:00",
+  "deletion_reason": "replaced_by_production_recipe_v2"
+}

@@ -30,6 +30,10 @@ Thumbs.db
 
 # Generated runtime artifacts
 .integration/
+data/data_foundation/artifacts/
+data/data_foundation/mongodb/
+data/backups/
+data/road_geometry/
 MASA-QMIX/evaluate_response.json
 MASA-QMIX/my_data_and_graph/historydata/
 MASA-QMIX/visual_outputs/

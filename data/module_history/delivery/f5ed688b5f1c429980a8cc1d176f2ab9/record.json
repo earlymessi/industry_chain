@@ -1,0 +1,17 @@
+{
+  "id": "f5ed688b5f1c429980a8cc1d176f2ab9",
+  "module": "delivery",
+  "name": "320L冰箱订单计划",
+  "created_at": "2026-11-26T12:41:38.486562+00:00",
+  "version": "fe624dfd67284d73d1a6f5ad0978f8b28cb47f22431d5f5949c0bbed2441072c",
+  "shared_program_id": "orders_c8a041009ada471d9adeaf087cff61aa",
+  "native_history_id": "run-3d615566364e418db9d6892789b04d08",
+  "algorithm": "CCDR-PSO + MO-ALNS（模拟路网）",
+  "units": 10.0,
+  "task_count": 4,
+  "compatible": true,
+  "span_minutes": 1986.3342413703601,
+  "duration_minutes": 626.3342413703601,
+  "deleted_at": "2026-12-01T10:28:40.251174+00:00",
+  "deletion_reason": "replaced_by_production_recipe_v2"
+}

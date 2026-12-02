@@ -116,7 +116,7 @@
         v-model="inputText"
         type="textarea"
         :rows="compact ? 2 : 2"
-        placeholder="例如：新建计划a；加载计划 演示-A；列出计划；3号机坏了4小时帮我重排"
+        placeholder="例如：新建计划a；加载计划 演示-A；列出计划；3号机坏了240分钟帮我重排"
         @keydown.enter.exact.prevent="send"
       />
       <el-button type="primary" :loading="loading" :disabled="!inputText.trim()" @click="send">发送</el-button>
@@ -337,7 +337,7 @@ const examples = [
   '新建计划a',
   '加载计划 演示计划',
   '列出计划',
-  '3号机坏了4小时，帮我重排',
+  '3号机坏了240分钟，帮我重排',
   '插单急单，优先级100',
   '工单A交期改为50',
 ]
@@ -368,7 +368,7 @@ function warnIfNoJobsForSchedule(text) {
   if (!scheduleLike && !eventLike) return true
   if (workStore.hasJobs || workStore.planId) return true
   if (eventLike) {
-    ElMessage.warning('异常重排需绑定计划工单；若 MES 已在生产看板执行，可说「3号机坏了4小时」等')
+    ElMessage.warning('异常重排需绑定计划工单；若 MES 已在生产看板执行，可说「3号机坏了240分钟」等')
   } else {
     ElMessage.warning('请先新建/选择计划并添加工单，或在排程中心编辑工单后再排产')
   }

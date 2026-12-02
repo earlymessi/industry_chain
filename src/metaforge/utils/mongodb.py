@@ -4,6 +4,7 @@ import os
 from typing import Optional
 
 import motor.motor_asyncio
+from metaforge.data_foundation.config import FoundationConfig
 
 
 def get_mongo_url(default: str = "mongodb://localhost:27017") -> str:
@@ -12,7 +13,7 @@ def get_mongo_url(default: str = "mongodb://localhost:27017") -> str:
 
     - MONGO_URL: 例如 mongodb://user:pass@host:27017/?authSource=admin
     """
-    return os.getenv("MONGO_URL", default).strip()
+    return (os.getenv("MONGO_URL") or default).strip()
 
 
 def get_mongo_db_name(default: str = "metaforge") -> str:
@@ -21,7 +22,7 @@ def get_mongo_db_name(default: str = "metaforge") -> str:
 
     - MONGO_DB_NAME: 例如 metaforge_mes
     """
-    return os.getenv("MONGO_DB_NAME", default).strip()
+    return (os.getenv("MONGO_DB_NAME") or default).strip()
 
 
 def create_motor_client(
@@ -31,8 +32,9 @@ def create_motor_client(
     connect_timeout_ms: int = 3000,
 ) -> motor.motor_asyncio.AsyncIOMotorClient:
     url = (mongo_url or get_mongo_url()).strip()
+    # The async and synchronous foundation clients share the configuration contract.
     return motor.motor_asyncio.AsyncIOMotorClient(
-        url,
+        FoundationConfig(mongo_url=url).mongo_url,
         serverSelectionTimeoutMS=server_selection_timeout_ms,
         connectTimeoutMS=connect_timeout_ms,
     )

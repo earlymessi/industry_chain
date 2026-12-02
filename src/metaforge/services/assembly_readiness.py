@@ -28,9 +28,17 @@ def load_mapping_catalog() -> Dict[str, Any]:
 
 
 def load_purchased_parts_catalog() -> Dict[str, Any]:
+    """优先 MongoDB ``outsourced_parts``；无统一库时回退 JSON。"""
     global _purchased_cache
     if _purchased_cache is not None:
         return _purchased_cache
+    try:
+        from metaforge.services.outsourced_parts import load_catalog_dict
+
+        _purchased_cache = load_catalog_dict()
+        return _purchased_cache
+    except Exception:
+        pass
     if not _PURCHASED_PATH.is_file():
         _purchased_cache = {"parts": []}
         return _purchased_cache
@@ -149,6 +157,16 @@ async def generate_readiness_from_execution(
     catalog = load_mapping_catalog()
     product_units = compute_product_units(jobs, catalog)
     self_made = map_jobs_to_self_made_parts(jobs, product_units=product_units)
+    if order.get('shared_chain_id'):
+        import asyncio
+        from .order_flow import service
+        foundation=service()
+        snapshot=await asyncio.to_thread(foundation.workflow.snapshot,order['shared_dataset_id'],order['shared_chain_id'])
+        materials={m['_id']:m for m in snapshot['materials']}
+        product_units=sum(int(b['quantity'].to_decimal()) for b in snapshot['assembly_batches'])
+        self_made=[{'job_name':w['name'],'job_index':i,'work_order_id':w['_id'],'material_id':w['material_id'],
+            'mapped_part_id':materials[w['material_id']]['code'],'mapped_part_name':materials[w['material_id']]['name'],
+            'mapped_workstation':'按订单BOM组装','quantity':int(w['quantity'].to_decimal()),'source':'production_order'} for i,w in enumerate(snapshot['work_orders'])]
     now = datetime.now(timezone.utc).isoformat()
 
     await readiness_coll.delete_many({"plan_id": str(pid), "status": "ready"})

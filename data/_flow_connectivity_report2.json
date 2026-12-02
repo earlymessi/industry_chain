@@ -1,0 +1,22 @@
+[
+  {
+    "step": "foundation",
+    "ok": true,
+    "detail": "unified"
+  },
+  {
+    "step": "db qty before",
+    "ok": true,
+    "detail": "[('1001', 250), ('1002', 250)]"
+  },
+  {
+    "step": "rebuild 100台",
+    "ok": false,
+    "detail": "FoundationError: 存在无法整批装载或单位不匹配的配送需求，请确认拆批或车辆"
+  },
+  {
+    "step": "production recalculate",
+    "ok": true,
+    "detail": "rev=7 plans=['6b08fc159fcca510ff41fa8e']"
+  }
+]

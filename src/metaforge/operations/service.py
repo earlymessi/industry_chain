@@ -47,6 +47,7 @@ class OperationsService:
         self._recovered_epoch = None
 
     async def start(self):
+        self._stop.clear()
         await self.store.setup()
         if not self.enabled:
             self.health.update(status="disabled", error="运维执行服务已停用，历史状态保留")
@@ -104,6 +105,8 @@ class OperationsService:
             if transitions or now - state["last_tick_at"] >= 5:
                 self._forecast(updated, now)
                 state, head = await self.store.publish(updated, head, now, logs=transitions)
+            if getattr(self, 'snapshot_projector', None):
+                await self.snapshot_projector(state, head)
         if not self._solving:
             for job in await self.store.pending_jobs():
                 self._solving.add(job["_id"])
@@ -137,17 +140,27 @@ class OperationsService:
                         seed = await self.production_loader({**link, 'source_version': link['source_version']}, link['anchor_at'])
                     else:
                         raise Conflict('该旧案例没有原始快照，不能把本轮修改当作原案例；请重新选择并保存案例')
-                body = {**body, 'plan': rebase_case(seed, self.clock() + 5), 'source': 'case_reload'}
+                if seed.get('source') == 'data_foundation' and getattr(self, 'foundation_reloader', None):
+                    seed = await self.foundation_reloader(seed, self.clock() + 15, command['_id'])
+                    body = {**body, 'plan': seed, 'source': 'case_reload'}
+                else:
+                    body = {**body, 'plan': rebase_case(seed, self.clock() + 5), 'source': 'case_reload'}
+            if body.get('source') == 'foundation':
+                if not getattr(self, 'foundation_loader', None):
+                    raise Conflict('统一基线读取器未配置')
+                body = {**body, 'plan': await self.foundation_loader(body.get('prepared_id'), command['_id'])}
             if body.get('source') == 'chain':
                 if not getattr(self, 'chain_loader', None):
                     raise Conflict('计划衔接读取器未配置')
                 body = {**body, 'plan': await self.chain_loader(body.get('preview_id'), state)}
             replace_legacy = bool(state and state['plan']['id'] == 'REFRIGERATOR-STANDARD-v1' and body.get('replace_legacy') and body.get('previous_run_id') == state['run_id'] and body['plan'].get('alignment_version') == 2)
-            switch_source = bool(state and body.get('confirm_new_run') and body.get('source') in {'production', 'chain'} and body.get('previous_run_id') == state['run_id'])
+            switch_source = bool(state and body.get('confirm_new_run') and body.get('source') in {'production', 'chain', 'foundation'} and body.get('previous_run_id') == state['run_id'])
             if state and not reloading and not replace_legacy and not switch_source and not (state["status"] == "idle" and body.get("archive_previous") and body.get("previous_run_id") == state["run_id"]):
                 raise Conflict("已有持续运行实例；不允许刷新或重复初始化覆盖当前现场")
             previous_state = state
             plan = normalize_plan(body["plan"])
+            if plan.get('source') == 'data_foundation' and not reloading and body.get('source') != 'foundation':
+                raise Conflict('统一业务链须通过已确认基线启用，不能以自定义计划绕过执行副本校验')
             if plan["start_at"] < now - 2 and not body.get("allow_history_replay"):
                 raise ValueError("计划起点已过，请重新选起点或明确确认标准模拟历史回放")
             state = new_state(plan, min(now, plan["start_at"]))

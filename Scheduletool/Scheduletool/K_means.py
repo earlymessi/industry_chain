@@ -107,8 +107,13 @@ def k_means(VNumber,MNumber):
     #     label = kmeans.fit_predict(data)
     #     # labels=np.array()
     # return label
+    if data is None or len(data) < MNumber + 1:
+        # Clustering is an initialization heuristic, not a feasibility rule.
+        return np.arange(MNumber + 1) % min(VNumber, MNumber + 1)
     data_=data[0:MNumber+1]
-    n_clusters = VNumber  # 可调整的簇数量
+    n_clusters = min(VNumber, len(data_), len(np.unique(data_, axis=0)))
+    if n_clusters == len(data_):
+        return np.arange(len(data_))
     kmeans = KMeans(n_clusters=n_clusters, random_state=42)
     label = kmeans.fit_predict(data_)
     return label

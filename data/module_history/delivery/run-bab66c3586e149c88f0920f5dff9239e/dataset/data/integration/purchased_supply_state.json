@@ -1,0 +1,39 @@
+{
+  "materials": {
+    "circuit_board": {
+      "on_hand": 2500
+    },
+    "compressor": {
+      "on_hand": 2500
+    },
+    "copper_tube": {
+      "on_hand": 2500
+    },
+    "door_gasket": {
+      "on_hand": 2500
+    },
+    "foam_corner": {
+      "on_hand": 2500
+    },
+    "foam_material": {
+      "on_hand": 2500
+    },
+    "hinge_kit": {
+      "on_hand": 2500
+    },
+    "metal_panel": {
+      "on_hand": 2500
+    },
+    "packing_box": {
+      "on_hand": 2500
+    },
+    "sensor": {
+      "on_hand": 2500
+    },
+    "wire_harness": {
+      "on_hand": 2500
+    }
+  },
+  "deliveries": [],
+  "updated_at": "2026-11-28T14:09:55.114944+00:00"
+}

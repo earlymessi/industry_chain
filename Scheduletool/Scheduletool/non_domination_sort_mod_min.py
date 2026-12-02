@@ -15,58 +15,23 @@ def non_domination_sort_mod_min(x, M, V):
     """
     N = x.shape[0]
     x = np.hstack((x, np.zeros((N, 2))))  # 添加前沿编号和拥挤度列
-    #这一步循环可以放到下一步支配关系内
-    # 初始化个体数据结构
-    individuals = []
-    for i in range(N):
-        individuals.append({'n': 0, 'p': []})#n:支配个体i的数量;p:支配个体i的支配列表
-
-    # ------------------------- 非支配排序 -------------------------
-    fronts = [[]]  # 前沿列表，fronts[0]为第一前沿
-
-    # 计算支配关系
-    for i in range(N):
-        for j in range(N):#遍历i,j比较个体i,j支配关系
-            #这里有没有存在必要 自己和自己不需比较
-            if i == j:
-                continue
-            # 比较目标值（假设均为最小化）
-            dom_less = 0
-            dom_equal = 0
-            dom_more = 0
-            for k in range(M):
-                val_i = x[i, V + k]
-                val_j = x[j, V + k]
-                if val_i < val_j:#i好
-                    dom_less += 1
-                elif val_i == val_j:#ij持平
-                    dom_equal += 1
-                else:
-                    dom_more += 1#j好
-
-            # 更新支配关系
-            if dom_less == 0 and dom_equal != M:  # i被支配数
-                individuals[i]['n'] += 1
-            elif dom_more == 0 and dom_equal != M:  # i支配的
-                individuals[i]['p'].append(j)
-
-        # 记录第一前沿个体
-        if individuals[i]['n'] == 0:
-            x[i, V + M] = 1  # 前沿编号从1开始
-            fronts[0].append(i)#记录前沿个体
-
-    # 分层处理后续前沿
-    current_front = 0
-    while len(fronts[current_front]) > 0:#遍历每一层前沿
-        Q = []
-        for i in fronts[current_front]:
-            for j in individuals[i]['p']:#遍历被个体i支配的个体
-                individuals[j]['n'] -= 1
-                if individuals[j]['n'] == 0:#如果减去i后，j不被任何个体支配
-                    x[j, V + M] = current_front + 2  # 下一前沿编号
-                    Q.append(j)
-        current_front += 1
-        fronts.append(Q)
+    # Equal objective vectors have the same rank, but may represent different
+    # routes. Rank unique vectors in NumPy and retain every decision row.
+    objectives, inverse = np.unique(x[:, V:V + M], axis=0, return_inverse=True)
+    if not np.isfinite(objectives).all():
+        raise ValueError('目标函数含无效数值，请检查输入参数')
+    dominates = np.all(objectives[:, None, :] <= objectives[None, :, :], axis=2) & np.any(
+        objectives[:, None, :] < objectives[None, :, :], axis=2)
+    counts = dominates.sum(axis=0)
+    ranks = np.zeros(len(objectives), dtype=int)
+    rank = 1
+    while np.any(ranks == 0):
+        front = np.flatnonzero((counts == 0) & (ranks == 0))
+        ranks[front] = rank
+        counts -= dominates[front].sum(axis=0)
+        rank += 1
+    x[:, V + M] = ranks[inverse]
+    fronts = [np.flatnonzero(x[:, V + M] == r).tolist() for r in range(1, rank)] + [[]]
 
     # 按前沿编号排序
     sorted_indices = np.argsort(x[:, V + M])

@@ -1,0 +1,47 @@
+[
+  {
+    "step": "baseline active",
+    "ok": true,
+    "detail": "units=10"
+  },
+  {
+    "step": "set 1001",
+    "ok": true,
+    "detail": "qty=10"
+  },
+  {
+    "step": "set 1002",
+    "ok": true,
+    "detail": "qty=10"
+  },
+  {
+    "step": "db items",
+    "ok": true,
+    "detail": "[('1001', 10), ('1002', 10)]"
+  },
+  {
+    "step": "rebuild 10+10",
+    "ok": false,
+    "detail": "Infeasible: 交付 · 上海经销商在已知资源/日历/物料/时窗下无可行安排：交付 · 上海经销商无法满足客户硬时间窗"
+  },
+  {
+    "step": "set 1001",
+    "ok": true,
+    "detail": "qty=5"
+  },
+  {
+    "step": "set 1002",
+    "ok": true,
+    "detail": "qty=5"
+  },
+  {
+    "step": "rebuild restore_5+5",
+    "ok": false,
+    "detail": "Infeasible: 交付 · 上海经销商在已知资源/日历/物料/时窗下无可行安排：交付 · 上海经销商无法满足客户硬时间窗"
+  },
+  {
+    "step": "restore failed; qty set to 5+5 but active program unchanged",
+    "ok": false,
+    "detail": "orders_80813575e86d4157873dd1c45bea6d75"
+  }
+]

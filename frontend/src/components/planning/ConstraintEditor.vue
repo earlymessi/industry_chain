@@ -28,9 +28,9 @@
             class="constraint-field"
             @update:model-value="(v) => setParam('hard', index, 'job_id', v)"
           />
-          <el-input
-            :model-value="paramStr(row, 'due')"
-            placeholder="due"
+          <BusinessDateInput
+            :model-value="row.due"
+            placeholder="交期（北京时间）"
             clearable
             class="constraint-field"
             @update:model-value="(v) => setParam('hard', index, 'due', v)"
@@ -82,9 +82,9 @@
             class="constraint-field"
             @update:model-value="(v) => setParam('soft', index, 'job_id', v)"
           />
-          <el-input
-            :model-value="paramStr(row, 'due')"
-            placeholder="due"
+          <BusinessDateInput
+            :model-value="row.due"
+            placeholder="交期（北京时间）"
             clearable
             class="constraint-field"
             @update:model-value="(v) => setParam('soft', index, 'due', v)"

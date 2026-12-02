@@ -130,6 +130,8 @@
             font-weight: 600;
         }
     </style>
+<script src="/shared/business-time.js"></script>
+<script>fetch("/api/order-flow").then(r=>r.json()).then(p=>{if(p.origin_at)MetaForgeTime.setContext(p);}).catch(()=>{});</script>
 </head>
 <body class="font-inter bg-gray-50 text-gray-800 min-h-screen flex flex-col">
     <div class="flex flex-1 overflow-hidden">
@@ -270,7 +272,7 @@
                             <div id="pareto-chart" class="w-full h-full"></div>
 
                         </div>
-                        <p class="mt-4 text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                        <p id="paretoPointSummary" class="mt-4 text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
                             说明：同一(cost,time)可能对应多个不同排产方案；散点图点击仅展示其中1个代表解，完整方案请在下方“Pareto前沿解信息”中查看。
                         </p>
 <!--                        <div class="h-[400px]">-->
@@ -353,29 +355,16 @@
                                     <input type="text" id="orderNumber" class="w-full px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" placeholder="系统自动生成" disabled value="ORD-20250601-001">
                                 </div>
                                 <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-1">交付日期</label>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">交付窗口（北京时间）</label>
                                     <div class="space-y-3">
-                                        <div>
-                                            <label for="deliveryInputMode" class="block text-xs text-gray-600 mb-1">交付期限输入方式</label>
-                                            <select id="deliveryInputMode" class="w-full px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary">
-                                                <option value="datetime" selected>具体时间</option>
-                                                <option value="numeric">纯数字（小时）</option>
-                                            </select>
-                                        </div>
                                         <div id="deliveryDateTimeInputs" class="grid grid-cols-2 gap-3">
                                             <div>
-                                                <input type="datetime-local" id="deliveryStart" step="3600" class="w-full px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" placeholder="开始日期时间">
+                                                <label for="deliveryStart" class="block text-xs text-gray-600 mb-1">最早交付</label>
+                                                <input type="datetime-local" id="deliveryStart" required step="60" class="w-full px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" placeholder="开始日期时间">
                                             </div>
                                             <div>
-                                                <input type="datetime-local" id="deliveryEnd" step="3600" class="w-full px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" placeholder="结束日期时间">
-                                            </div>
-                                        </div>
-                                        <div id="deliveryNumericInputs" class="grid grid-cols-2 gap-3 hidden">
-                                            <div>
-                                                <input type="number" id="deliveryStartNumber" min="0" step="1" class="w-full px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" placeholder="开始小时数">
-                                            </div>
-                                            <div>
-                                                <input type="number" id="deliveryEndNumber" min="0" step="1" class="w-full px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" placeholder="结束小时数">
+                                                <label for="deliveryEnd" class="block text-xs text-gray-600 mb-1">交付截止</label>
+                                                <input type="datetime-local" id="deliveryEnd" required step="60" class="w-full px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary" placeholder="结束日期时间">
                                             </div>
                                         </div>
                                     </div>
@@ -559,7 +548,7 @@
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <div class="bg-gray-50 rounded-lg p-4" data-section="production">
                         <h4 class="text-sm font-medium text-gray-500 mb-2">交付惩罚时间</h4>
-                        <p class="text-2xl font-bold text-gray-900">186 小时</p>
+                        <p class="text-2xl font-bold text-gray-900">11160 分钟</p>
                         <div class="mt-2 w-full bg-gray-200 rounded-full h-2">
                             <div class="bg-primary h-2 rounded-full" data-percent="75" style="width: 75%"></div>
                         </div>
@@ -645,7 +634,8 @@
                     } else if (count > 0) {
                         badge.textContent = '已有历史结果';
                         badge.className = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-green-100 text-green-800';
-                        text.innerHTML = `当前展示的是<strong>上次批量处理</strong>生成的 ${count} 组 Pareto 解（约 ${lastRun}），对应 ${batchN} 个订单。若要按新订单重新优化，请再次执行批量处理。`;
+                        const points = Number(data.pareto_point_count) || 0;
+                        text.innerHTML = `当前展示的是<strong>上次批量处理</strong>生成的 ${count} 个方案、${points} 个不同目标点（约 ${lastRun}），对应 ${batchN} 个订单。若要按新订单重新优化，请再次执行批量处理。`;
                     } else {
                         badge.textContent = '尚无结果';
                         badge.className = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700';
@@ -731,11 +721,13 @@
             pollKdceaStatus();
         }
 
+        let _kdceaPollFails = 0;
         function pollKdceaStatus() {
             clearTimeout(_kdceaPollTimer);
             fetch('/schedulePage/kdcea_status')
                 .then(r => r.json())
                 .then(data => {
+                    _kdceaPollFails = 0;
                     if (data.status === 'running') {
                         _kdceaPollTimer = setTimeout(pollKdceaStatus, 2000);
                     } else if (data.status === 'completed') {
@@ -749,6 +741,11 @@
                     }
                 })
                 .catch(() => {
+                    _kdceaPollFails += 1;
+                    if (_kdceaPollFails >= 5) {
+                        onKdceaDone(false, '求解服务无响应，请重启后端后重试');
+                        return;
+                    }
                     _kdceaPollTimer = setTimeout(pollKdceaStatus, 3000);
                 });
         }
@@ -788,14 +785,17 @@
         document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('kdceaCancelBtn').addEventListener('click', function () {
                 if (!confirm('确定要取消当前求解任务吗？')) return;
+                clearTimeout(_kdceaPollTimer);
+                // 立刻关闭占位，不等待后台线程；服务端会放行新请求并打断旧任务
+                onKdceaDone(false, '已取消求解');
                 fetch('/schedulePage/kdcea_cancel', { method: 'POST' })
                     .then(r => r.json())
                     .then(res => {
-                        if (res.success) {
-                            onKdceaDone(false, '已取消求解');
+                        if (!res.success) {
+                            document.getElementById('kdceaMessage').textContent = res.message || '已停止';
                         }
                     })
-                    .catch(() => alert('取消请求失败'));
+                    .catch(() => {});
             });
             document.getElementById('kdceaCloseBtn').addEventListener('click', function () {
                 hideKdceaModal();
@@ -905,28 +905,6 @@
                 // 填充新下拉的产品列表
                 populateProducts();
                 });
-            function toggleDeliveryInputs() {
-                const modeEl = document.getElementById('deliveryInputMode');
-                const mode = modeEl ? modeEl.value : 'datetime';
-                const dtBox = document.getElementById('deliveryDateTimeInputs');
-                const numBox = document.getElementById('deliveryNumericInputs');
-                if (mode === 'numeric') {
-                    dtBox && dtBox.classList.add('hidden');
-                    numBox && numBox.classList.remove('hidden');
-                } else {
-                    dtBox && dtBox.classList.remove('hidden');
-                    numBox && numBox.classList.add('hidden');
-                }
-            }
-
-            const deliveryInputModeEl = document.getElementById('deliveryInputMode');
-            if (deliveryInputModeEl) {
-                deliveryInputModeEl.addEventListener('change', function () {
-                    toggleDeliveryInputs();
-                    ensureDeliveryTimeMinutesZero();
-                });
-            }
-            toggleDeliveryInputs();
             ensureDeliveryTimeMinutesZero();
 
             // 表单提交（加防重复提交锁，避免重复请求与重复提示）
@@ -941,13 +919,8 @@
                 
                 // 获取表单数据
                 const retailer = document.getElementById('retailer').value;
-                const deliveryInputMode = document.getElementById('deliveryInputMode').value;
-                const deliveryStart = deliveryInputMode === 'numeric'
-                    ? document.getElementById('deliveryStartNumber').value
-                    : document.getElementById('deliveryStart').value;
-                const deliveryEnd = deliveryInputMode === 'numeric'
-                    ? document.getElementById('deliveryEndNumber').value
-                    : document.getElementById('deliveryEnd').value;
+                const deliveryStart = document.getElementById('deliveryStart').value;
+                const deliveryEnd = document.getElementById('deliveryEnd').value;
                 
                 // 验证必填字段
                 if (!retailer || !deliveryStart || !deliveryEnd) {
@@ -955,18 +928,7 @@
                     return;
                 }
 
-                if (deliveryInputMode === 'numeric') {
-                    const startNum = Number(deliveryStart);
-                    const endNum = Number(deliveryEnd);
-                    if (!Number.isFinite(startNum) || !Number.isFinite(endNum)) {
-                        alert('纯数字交付期限必须是有效数字！');
-                        return;
-                    }
-                    if (startNum > endNum) {
-                        alert('交付期限开始值不能大于结束值！');
-                        return;
-                    }
-                } else {
+                {
                     const startDt = new Date(deliveryStart);
                     const endDt = new Date(deliveryEnd);
                     if (Number.isNaN(startDt.getTime()) || Number.isNaN(endDt.getTime())) {
@@ -1002,9 +964,9 @@
                 // 构建请求数据
                 const orderData = {
                     retailer: retailer,
-                    deliveryStart: deliveryStart,
-                    deliveryEnd: deliveryEnd,
-                    delivery_time_type: deliveryInputMode,
+                    deliveryStart: deliveryStart + '+08:00',
+                    deliveryEnd: deliveryEnd + '+08:00',
+                    delivery_time_type: 'datetime',
                     products: products
                 };
                 orderSubmitting = true;
@@ -1143,14 +1105,7 @@
         }
 
         function toHourAlignedLocal(isoLikeValue) {
-            let d = isoLikeValue ? new Date(isoLikeValue) : new Date();
-            if (Number.isNaN(d.getTime())) d = new Date();
-            d.setMinutes(0, 0, 0);
-            const y = d.getFullYear();
-            const m = String(d.getMonth() + 1).padStart(2, '0');
-            const day = String(d.getDate()).padStart(2, '0');
-            const hh = String(d.getHours()).padStart(2, '0');
-            return `${y}-${m}-${day}T${hh}:00`;
+            return MetaForgeTime.localInput(0, 'hours', isoLikeValue || Date.now() / 1000);
         }
 
         function ensureDeliveryTimeMinutesZero() {
@@ -1182,16 +1137,21 @@
                     }
                 }
                 if (minStart) {
+                    const current = await fetch('/api/order-flow').then(r => r.ok ? r.json() : null).catch(() => null);
+                    if (current?.origin_at && (current.orders || []).some(o => idSet.has(String(o.order_id))) &&
+                        new Date(current.origin_at) < minStart) {
+                        return { value: toHourAlignedLocal(current.origin_at), earliest: MetaForgeTime.dateTime(minStartStr, {full:true}) };
+                    }
                     const sug = new Date(minStart.getTime() - 24 * 3600 * 1000);
                     return {
                         value: toHourAlignedLocal(sug.toISOString()),
-                        earliest: minStartStr,
+                        earliest: MetaForgeTime.dateTime(minStartStr, {full:true}),
                     };
                 }
             } catch (e) {
                 console.warn('suggestScheduleStartForOrders', e);
             }
-            return { value: '2025-01-01T00:00', earliest: '—' };
+            return { value: toHourAlignedLocal(), earliest: '—' };
         }
 
         function askScheduleStartDateTime(orderIds) {
@@ -1201,14 +1161,10 @@
                 overlay.className = 'fixed inset-0 z-[9999] bg-black/40 flex items-center justify-center p-4';
                 overlay.innerHTML = `
                     <div class="bg-white rounded-xl shadow-xl w-full max-w-lg p-6">
-                        <h4 class="text-lg font-semibold text-gray-800 mb-2">请输入排程开始时间</h4>
-                        <p class="text-sm text-gray-600 mb-2">当前订单为<strong>具体日期时间</strong>交付期限。排程开始时间 = 生产/配送计时的零点，必须<strong>早于</strong>所有选中订单的交付开始时间。</p>
-                        <p class="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-3">
-                            所选订单最早交付窗约：<strong>${earliest}</strong>。建议填写其<strong>至少 24 小时之前</strong>，例如默认值 <code class="text-primary">${defaultValue}</code>。
-                        </p>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">排程开始时间（精确到小时）</label>
-                        <input id="scheduleStartInput" type="datetime-local" step="3600" value="${defaultValue}" class="w-full px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary">
-                        <p class="text-xs text-gray-500 mt-2">操作：点击输入框 → 选日期 → 选小时（分固定为 00）→ 点「确定」。</p>
+                        <h4 class="text-lg font-semibold text-gray-800 mb-2">计划开始时间</h4>
+                        <p class="text-sm text-gray-600 mb-3">最早交付：${earliest}。请预留生产和运输时间；后续环节沿用此计划起点。</p>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">北京时间</label>
+                        <input id="scheduleStartInput" type="datetime-local" step="60" value="${defaultValue}" class="w-full px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary">
                         <div class="mt-4 flex justify-end gap-2">
                             <button type="button" id="scheduleStartCancel" class="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50">取消</button>
                             <button type="button" id="scheduleStartConfirm" class="px-4 py-2 rounded-lg bg-primary text-white hover:opacity-90">确定</button>
@@ -1224,7 +1180,7 @@
                 overlay.querySelector('#scheduleStartCancel').addEventListener('click', () => close(null));
                 overlay.querySelector('#scheduleStartConfirm').addEventListener('click', () => {
                     const v = (inputEl.value || '').trim();
-                    close(v ? toHourAlignedLocal(v) : null);
+                    close(v ? v + '+08:00' : null);
                 });
                 overlay.addEventListener('click', (e) => { if (e.target === overlay) close(null); });
                 if (inputEl) inputEl.focus();
@@ -1256,7 +1212,7 @@
                 tooltip: {
                     trigger: 'item',
                     formatter: function (params) {
-                        return `解 #${params.data[2]}<br>总成本: ¥${params.data[1].toFixed(0)}<br>交付惩罚时间: ${params.data[0].toFixed(1)} 小时`;
+                        return `解 #${params.data[2]}<br>总成本: ¥${params.data[1].toFixed(0)}<br>交付惩罚时间: ${MetaForgeTime.formatMinutes(params.data[0])} 分钟`;
                     }
                 },
                 xAxis: {
@@ -1268,10 +1224,10 @@
                 },
                 yAxis: {
 
-                    name: '交付惩罚时间 (小时)',
+                    name: '交付惩罚时间（分钟）',
                     type: 'value',
                     axisLabel: {
-                        formatter: '{value}'
+                        formatter: v => MetaForgeTime.formatMinutes(v)
                     }
                 },
                 series: [{
@@ -1451,7 +1407,7 @@
                         <div class="text-sm font-medium text-gray-900">解 #${s.id}</div>
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap">
-                        <div class="text-sm text-gray-900">${Number(s.time).toFixed(2)}</div>
+                        <div class="text-sm text-gray-900">${MetaForgeTime.formatMinutes(s.time)}</div>
                     </td>
                     <td class="px-6 py-4 whitespace-nowrap">
                         <div class="text-sm text-gray-900">${Number(s.cost).toFixed(2)}</div>
@@ -1506,7 +1462,7 @@
             const modalContent = document.getElementById('modalContent');
             const productionTimeElement = document.querySelector('#solutionModal .bg-gray-50:first-child .text-2xl');
             if (productionTimeElement) {
-                productionTimeElement.textContent = `${solution.time}`;
+                productionTimeElement.textContent = `${MetaForgeTime.formatMinutes(solution.time)} 分钟`;
             }
 
             // 示例：更新总成本
@@ -1560,7 +1516,7 @@
                             <span class="text-sm font-medium text-gray-500">车辆信息:</span>
                             <p class="text-sm text-gray-900">
                                 运输车辆编号:${displayVehicleNo}
-                                车辆开始运输时间:${batch.vstart.toFixed(1)}
+                                车辆开始运输时间:${MetaForgeTime.at(batch.vstart)}
                             </p>
                         </div>
                     </div>
@@ -1570,7 +1526,7 @@
                         <div>
                             <span class="text-sm font-medium text-gray-500">运输信息:</span>
                             <p class="text-sm text-gray-900">
-                                整体运输时间: [${batch.transport_time.map(t => t.toFixed(1)).join(', ')}]
+                                整体运输时间: [${batch.transport_time.map(t => MetaForgeTime.at(t)).join(', ')}]
                             </p>
                         </div>
                     </div>
@@ -1580,7 +1536,7 @@
                         <div>
                             <span class="text-sm font-medium text-gray-500">仓储信息:</span>
                             <p class="text-sm text-gray-900">
-                                每个产品完成生产后预计等待运输的时间:[ ${batch.stockinfo.map(t => t.toFixed(3)).join('  ')} ]
+                                每个产品完成生产后预计等待运输的时间（分钟）:[ ${batch.stockinfo.map(t => MetaForgeTime.formatMinutes(t)).join('  ')} ]
                             </p>
                         </div>
                     </div>
@@ -1590,8 +1546,8 @@
                         <div>
                             <span class="text-sm font-medium text-gray-500">生产信息:</span>
                             <p class="text-sm text-gray-900">
-                                生产开始时间: [${batch.productstart.map(t => t.toFixed(3)).join(' ')}]
-                                生产完成时间: [${batch.productend.map(t => t.toFixed(3)).join(' ')}]
+                                生产开始时间: [${batch.productstart.map(t => MetaForgeTime.at(t)).join(' ')}]
+                                生产完成时间: [${batch.productend.map(t => MetaForgeTime.at(t)).join(' ')}]
                             </p>
                         </div>
                     </div>
@@ -1671,7 +1627,18 @@
                 chart = echarts.init(chartDom);
             }
 
-            const data = solutions.map(s => [Number(s.cost), Number(s.time), s.id,Number(s.cost_rank),Number(s.time_rank)]);
+            const groups = new Map();
+            for (const solution of solutions) {
+                const key = JSON.stringify([Number(solution.cost), Number(solution.time)]);
+                if (!groups.has(key)) groups.set(key, []);
+                groups.get(key).push(solution);
+            }
+            const data = [...groups.values()].map(group => {
+                const s = group[0];
+                return [Number(s.cost), Number(s.time), s.id, Number(s.cost_rank), Number(s.time_rank), group.length];
+            });
+            const summary = document.getElementById('paretoPointSummary');
+            if (summary) summary.textContent = `共 ${solutions.length} 个方案，对应 ${data.length} 个不同目标点。同一点下的方案成本与交付惩罚相同，车辆分配或排产可能不同。点击查看代表方案，其他方案可在下方列表查看。`;
             console.log('收到的数据1:', data);
             const option = {
                 title: {text: '点击点查看详细解'},
@@ -1679,9 +1646,9 @@
                     trigger: 'item',
                     formatter: function (params) {
                         const solution = solutions.find(s => s.id === params.data[2]);
-                        return `解#${solution.id}<br>
+                        return `此目标点包含 ${params.data[5]} 个方案<br>代表解#${solution.id}<br>
                             总成本：¥${solution.cost}<br>
-                            交付惩罚时间：${solution.time}小时<br>
+                            交付惩罚时间：${MetaForgeTime.formatMinutes(solution.time)}分钟<br>
 
                             `;
                         // 资源利用率：${solution.efficiency}%
@@ -1698,7 +1665,7 @@
                     }
                 },
                 xAxis: {name: '总成本（元）', type: 'value', scale: true},
-                yAxis: {name: '交付惩罚时间（小时）', type: 'value', scale: true},
+                yAxis: {name: '交付惩罚时间（分钟）', axisLabel:{formatter:v=>MetaForgeTime.formatMinutes(v)}, type: 'value', scale: true},
                 // 支持鼠标滚轮缩放和拖拽平移
                 dataZoom: [
                     {
@@ -1720,6 +1687,7 @@
                     type: 'scatter',
                     data: data,
                     symbolSize: 12,
+                    label: {show: true, position: 'top', formatter: p => p.data[5] > 1 ? `${p.data[5]}个方案` : ''},
                     itemStyle: {
                         color: '#165DFF',
                         borderColor: '#fff',
@@ -2226,17 +2194,10 @@
                 const timeRangeDiv = document.createElement('div');
                 timeRangeDiv.classList.add('text-sm', 'text-gray-900');
                 
-                // 格式化日期显示（兼容数字或字符串）
+                // 交付窗口始终显示完整的北京时间日期与时分。
                 const formatDate = (dateVal) => {
                     if (dateVal === null || dateVal === undefined || dateVal === '') return '未知';
-                    try {
-                        const s = (typeof dateVal === 'string') ? dateVal : String(dateVal);
-                        if (s.includes('T')) return s.replace('T', ' ');
-                        if (s.includes('-')) return s;
-                        return s;
-                    } catch (e) {
-                        return String(dateVal);
-                    }
+                    return MetaForgeTime.dateTime(dateVal, {full:true});
                 };
 
                 const startDate = formatDate(orderInfo.order_startdate || orderInfo.delivery_start);
@@ -2355,8 +2316,8 @@
                         const color = baseColors[i % baseColors.length];
                         return `<span class="bg-${color}/10 text-${color} text-xs px-2 py-1 rounded mr-1">${(p.product_name || '')} x ${p.quantity || 0}</span>`;
                     }).join('');
-                    const startDate = orderInfo.order_startdate || orderInfo.delivery_start || '';
-                    const endDate = orderInfo.order_enddate || orderInfo.delivery_end || '';
+                    const startDate = MetaForgeTime.dateTime(orderInfo.order_startdate || orderInfo.delivery_start, {full:true});
+                    const endDate = MetaForgeTime.dateTime(orderInfo.order_enddate || orderInfo.delivery_end, {full:true});
                     const tr = document.createElement('tr');
                     tr.className = 'hover:bg-gray-50';
                     tr.innerHTML = `
@@ -2702,7 +2663,7 @@
 
                 function _tripleToInputs(triple){
                     const t = Array.isArray(triple) ? triple : [null,null,null];
-                    return [t[0], t[1], t[2]].map(x => (x === null || x === undefined) ? '' : x);
+                    return [t[0], t[1], t[2]].map(x => (x === null || x === undefined) ? '' : MetaForgeTime.minutes(x));
                 }
 
                 function renderTravelTimesTable(customers, matrix){
@@ -2723,7 +2684,7 @@
                         return `<th colspan="3" class="text-center">${name}</th>`;
                     }).join('');
                     const hr2 = document.createElement('tr');
-                    hr2.innerHTML = retailers.map(() => `<th class="text-center">min</th><th class="text-center">avg</th><th class="text-center">max</th>`).join('');
+                    hr2.innerHTML = retailers.map(() => `<th class="text-center">最短（分钟）</th><th class="text-center">平均（分钟）</th><th class="text-center">最长（分钟）</th>`).join('');
                     thead.appendChild(hr1);
                     thead.appendChild(hr2);
                     table.appendChild(thead);
@@ -2815,7 +2776,7 @@
                         const j = Number(el.dataset.toIdx);
                         const k = Number(el.dataset.k);
                         if(!Number.isFinite(j) || !Number.isFinite(k)) return;
-                        const v = _toNumberOrNull(el.value);
+                        const v = MetaForgeTime.fromMinutes(_toNumberOrNull(el.value));
                         if(fromType === 'factory'){
                             if(j>=0 && j<n && k>=0 && k<3) factory_to[j][k] = v;
                         } else if(fromType === 'retail'){
@@ -3061,6 +3022,7 @@
                     }
                 }
 
+                if(!window.__bomNameListener){window.__bomNameListener=true;window.addEventListener('message',event=>{if(event.origin!==window.location.origin||event.source!==window.parent||event.data?.type!=='scheduletool-bom-saved')return;const row=[...document.querySelectorAll('#productsTable tbody tr')].find(r=>r.dataset.productId===String(event.data.product_id));const input=row?.querySelector('[data-field="product_name"]');if(input)input.value=event.data.product_name||'';});}
                 // load & render products
                 async function loadProducts(){
                     const tbody = document.querySelector('#productsTable tbody');
@@ -3087,23 +3049,26 @@
                         if(!data || !data.length){ tbody.innerHTML = '<tr><td colspan="7" class="text-muted">暂无产品</td></tr>'; return; }
                         data.forEach(p=>{
                             const tr = document.createElement('tr');
+                            tr.dataset.productId=String(p.product_id);
                             const show = (v) => (v !== undefined && v !== null) ? v : '';
                             tr.innerHTML = `
                                 <td>${p.product_id||''}</td>
                                 <td><input class="form-control form-control-sm" value="${p.product_name||''}" data-field="product_name"></td>
-                                <td><input class="form-control form-control-sm" value="${show(p.takt)}" data-field="takt"></td>
+                                <td><input class="form-control form-control-sm" value="${MetaForgeTime.formatMinutes(p.takt)}" data-field="takt"></td>
                                 <td><input class="form-control form-control-sm" value="${show(p.pc)}" data-field="pc"></td>
                                 <td><input class="form-control form-control-sm" value="${show(p.pallet)}" data-field="pallet"></td>
                                 <td>
                                     <button class="btn btn-sm btn-success save-product">保存</button>
+                                    <button class="btn btn-sm btn-primary edit-product-bom ms-1">维护BOM</button>
                                     <button class="btn btn-sm btn-danger delete-product ms-1">删除</button>
                                 </td>
                             `;
+                            tr.querySelector('.edit-product-bom').addEventListener('click',()=>window.parent.postMessage({type:'scheduletool-edit-bom',product_id:String(p.product_id)},window.location.origin));
                             const saveBtn = tr.querySelector('.save-product');
                             saveBtn.addEventListener('click', async ()=>{
                                 const payload = {
                                     product_name: tr.querySelector('[data-field="product_name"]').value,
-                                    takt: tr.querySelector('[data-field="takt"]').value,
+                                    takt: MetaForgeTime.fromMinutes(tr.querySelector('[data-field="takt"]').value),
                                     pc: tr.querySelector('[data-field="pc"]').value,
                                     pallet: tr.querySelector('[data-field="pallet"]').value
                                 };
@@ -3160,6 +3125,7 @@
                         e.preventDefault();
                         const fd = new FormData(e.target);
                         const payload = Object.fromEntries(fd.entries());
+                        payload.takt = MetaForgeTime.fromMinutes(payload.takt);
                         try{
                             const r = await fetch('/schedulePage/products',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
                             if(r.ok){ alert('新增成功'); e.target.reset(); loadProducts(); }
@@ -3197,7 +3163,7 @@
                         try{ data = JSON.parse(rawText); }catch(parseErr){ console.error('[loadVehicles] JSON 解析错误', parseErr); throw new Error('无法解析为 JSON: '+parseErr.message+'，响应前1k：'+rawText.slice(0,1024)); }
                         console.log('[loadVehicles] 收到', Array.isArray(data) ? data.length : '非数组', '条');
                         tbody.innerHTML = '';
-                        if(!data || !data.length){ tbody.innerHTML = '<tr><td colspan="6" class="text-muted">暂无车辆</td></tr>'; return; }
+                        if(!data || !data.length){ tbody.innerHTML = '<tr><td colspan="7" class="text-muted">暂无车辆</td></tr>'; return; }
                         data.forEach(v=>{
                             const vehicleKey = String(v.vehicle_id ?? v._id ?? '').trim();
                             const tr = document.createElement('tr');
@@ -3207,6 +3173,7 @@
                                 <td><input class="form-control form-control-sm" value="${v.capacity||''}" data-field="capacity" type="number"></td>
                                 <td><input class="form-control form-control-sm" value="${v.constcost||''}" data-field="constcost" type="number"></td>
                                 <td><input class="form-control form-control-sm" value="${v.varcost||''}" data-field="varcost" type="number"></td>
+                                <td><input class="form-control form-control-sm" style="min-width:190px" value="${v.available_at ? MetaForgeTime.dateTime(MetaForgeTime.timestamp(v.available_at), {full:true}).replace(' ', 'T') : ''}" data-field="available_at" type="datetime-local"></td>
                                 <td>
                                     <button class="btn btn-sm btn-success save-vehicle">保存</button>
                                     <button class="btn btn-sm btn-danger delete-vehicle ms-1">删除</button>
@@ -3219,7 +3186,8 @@
                                     vehicle_name: tr.querySelector('[data-field="vehicle_name"]').value,
                                     capacity: tr.querySelector('[data-field="capacity"]').value,
                                     constcost: tr.querySelector('[data-field="constcost"]').value,
-                                    varcost: tr.querySelector('[data-field="varcost"]').value
+                                    varcost: tr.querySelector('[data-field="varcost"]').value,
+                                    available_at: tr.querySelector('[data-field="available_at"]').value || null
                                 };
                                 try{
                                     const r = await fetch('/schedulePage/vehicles/'+encodeURIComponent(vehicleKey),{
@@ -3251,6 +3219,267 @@
                     }catch(err){ console.error('[loadVehicles] 错误', err); tbody.innerHTML = '<tr><td colspan="6" class="text-danger">加载车辆失败: '+err.message+'</td></tr>'; }
                 }
 
+                // ---- 实验配置：绑定计划 / 推荐 / 预设 / 求解器 ----
+                let _pendingRecommend = null;
+
+                function _readSolverForm() {
+                    return {
+                        max_iteration: Number(document.getElementById('solverMaxIter')?.value || 50),
+                        population_num: Number(document.getElementById('solverPopNum')?.value || 500),
+                        seed: Number(document.getElementById('solverSeed')?.value || 42),
+                    };
+                }
+
+                function _fillSolverForm(s) {
+                    if (!s) return;
+                    const a = document.getElementById('solverMaxIter');
+                    const b = document.getElementById('solverPopNum');
+                    const c = document.getElementById('solverSeed');
+                    if (a) a.value = s.max_iteration ?? 50;
+                    if (b) b.value = s.population_num ?? 500;
+                    if (c) c.value = s.seed ?? 42;
+                }
+
+                function _readRecommendVehicles() {
+                    const rows = document.querySelectorAll('#recommendVehiclesTable tbody tr');
+                    return Array.from(rows).map(tr => ({
+                        vehicle_id: tr.querySelector('[data-field="vehicle_id"]')?.value || '',
+                        vehicle_name: tr.querySelector('[data-field="vehicle_name"]')?.value || '',
+                        capacity: Number(tr.querySelector('[data-field="capacity"]')?.value || 20),
+                        constcost: Number(tr.querySelector('[data-field="constcost"]')?.value || 1000),
+                        varcost: Number(tr.querySelector('[data-field="varcost"]')?.value || 10),
+                    }));
+                }
+
+                function _renderRecommendVehicles(vehicles) {
+                    const wrap = document.getElementById('recommendVehiclesWrap');
+                    const tbody = document.querySelector('#recommendVehiclesTable tbody');
+                    if (!wrap || !tbody) return;
+                    tbody.innerHTML = '';
+                    (vehicles || []).forEach(v => {
+                        const tr = document.createElement('tr');
+                        tr.innerHTML = `
+                            <td><input class="form-control form-control-sm" data-field="vehicle_id" value="${v.vehicle_id || ''}"></td>
+                            <td><input class="form-control form-control-sm" data-field="vehicle_name" value="${(v.vehicle_name || '').replace(/"/g, '&quot;')}"></td>
+                            <td><input class="form-control form-control-sm" data-field="capacity" type="number" value="${v.capacity ?? 20}"></td>
+                            <td><input class="form-control form-control-sm" data-field="constcost" type="number" value="${v.constcost ?? 1000}"></td>
+                            <td><input class="form-control form-control-sm" data-field="varcost" type="number" value="${v.varcost ?? 10}"></td>
+                        `;
+                        tbody.appendChild(tr);
+                    });
+                    wrap.style.display = vehicles && vehicles.length ? '' : 'none';
+                }
+
+                async function loadSolverSettings() {
+                    try {
+                        const r = await fetch('/schedulePage/solver-settings');
+                        if (!r.ok) return;
+                        _fillSolverForm(await r.json());
+                    } catch (e) { console.warn('[solver]', e); }
+                }
+
+                async function loadBindHistoryOptions() {
+                    const sel = document.getElementById('bindHistorySelect');
+                    if (!sel) return;
+                    try {
+                        const r = await fetch('/schedulePage/history?page=1&page_size=50');
+                        if (!r.ok) return;
+                        const data = await r.json();
+                        const records = data.records || data.items || data || [];
+                        const keep = sel.value;
+                        sel.innerHTML = '<option value="">不绑定 / 手动台数</option>';
+                        (Array.isArray(records) ? records : []).forEach(row => {
+                            const id = row.id || row._id || '';
+                            if (!id) return;
+                            const label = `${row.name || id} · ${row.units || 0}台 · ${(row.order_count || (row.order_ids || []).length || 0)}单`;
+                            const opt = document.createElement('option');
+                            opt.value = id;
+                            opt.textContent = label;
+                            sel.appendChild(opt);
+                        });
+                        if (keep) sel.value = keep;
+                    } catch (e) { console.warn('[history options]', e); }
+                }
+
+                async function loadParamPresets() {
+                    const sel = document.getElementById('paramPresetSelect');
+                    if (!sel) return;
+                    try {
+                        const r = await fetch('/schedulePage/param-presets');
+                        if (!r.ok) return;
+                        const data = await r.json();
+                        const keep = sel.value;
+                        sel.innerHTML = '<option value="">选择已存预设…</option>';
+                        (data.records || []).forEach(p => {
+                            const opt = document.createElement('option');
+                            opt.value = p.id;
+                            opt.textContent = `${p.name}${p.note ? ' — ' + p.note : ''}`;
+                            sel.appendChild(opt);
+                        });
+                        if (keep) sel.value = keep;
+                    } catch (e) { console.warn('[presets]', e); }
+                }
+
+                async function runRecommend() {
+                    const noteEl = document.getElementById('recommendNote');
+                    const applyBtn = document.getElementById('applyRecommendBtn');
+                    const historyId = document.getElementById('bindHistorySelect')?.value || '';
+                    const units = Number(document.getElementById('recommendUnitsInput')?.value || 10);
+                    let url = '/schedulePage/recommend-params?units=' + encodeURIComponent(units);
+                    if (historyId) url = '/schedulePage/recommend-params?history_id=' + encodeURIComponent(historyId);
+                    try {
+                        const r = await fetch(url);
+                        const data = await r.json();
+                        if (!r.ok) { alert(data.message || '推荐失败'); return; }
+                        _pendingRecommend = data;
+                        _fillSolverForm(data.solver || {});
+                        _renderRecommendVehicles(data.vehicles || []);
+                        if (noteEl) noteEl.textContent = data.note || '已生成推荐，可在表格中修改后再应用。';
+                        if (applyBtn) applyBtn.disabled = false;
+                    } catch (e) {
+                        console.error(e);
+                        alert('推荐请求失败');
+                    }
+                }
+
+                async function applyRecommend() {
+                    if (!_pendingRecommend) { alert('请先生成推荐'); return; }
+                    const payload = {
+                        vehicles: _readRecommendVehicles(),
+                        products: _pendingRecommend.products || [],
+                        solver: _readSolverForm(),
+                        note: _pendingRecommend.note || '',
+                        history_id: _pendingRecommend.history?.id || document.getElementById('bindHistorySelect')?.value || '',
+                    };
+                    try {
+                        const r = await fetch('/schedulePage/recommend-params/apply', {
+                            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+                        });
+                        const data = await r.json();
+                        if (!r.ok || !data.success) { alert(data.message || '应用失败'); return; }
+                        alert('已应用到现行参数');
+                        loadVehicles();
+                        loadProducts();
+                        loadSolverSettings();
+                    } catch (e) { console.error(e); alert('应用失败'); }
+                }
+
+                async function saveSolverSettings() {
+                    try {
+                        const r = await fetch('/schedulePage/solver-settings', {
+                            method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(_readSolverForm())
+                        });
+                        const data = await r.json();
+                        if (!r.ok) { alert(data.message || '保存失败'); return; }
+                        _fillSolverForm(data);
+                        alert('求解器设置已保存');
+                    } catch (e) { console.error(e); alert('保存失败'); }
+                }
+
+                async function saveConfigToHistory() {
+                    const name = prompt('输入保存到数据中心的名称（可空）', '') || '';
+                    const historyId = document.getElementById('bindHistorySelect')?.value || '';
+                    const units = Number(_pendingRecommend?.units || document.getElementById('recommendUnitsInput')?.value || 0);
+                    try {
+                        // 先把表单上的求解器写入现行，保证快照一致
+                        await fetch('/schedulePage/solver-settings', {
+                            method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(_readSolverForm())
+                        });
+                        const r = await fetch('/schedulePage/history/save-config', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                name,
+                                history_id: historyId || null,
+                                units,
+                                order_ids: _pendingRecommend?.history?.order_ids || [],
+                                note: '实验配置页手动保存',
+                            })
+                        });
+                        const data = await r.json();
+                        if (!r.ok || !data.success) { alert(data.message || '保存失败'); return; }
+                        alert('已保存到数据中心：' + (data.record?.name || data.record?.id || ''));
+                        loadBindHistoryOptions();
+                    } catch (e) { console.error(e); alert('保存失败'); }
+                }
+
+                async function applySelectedPreset() {
+                    const id = document.getElementById('paramPresetSelect')?.value;
+                    if (!id) { alert('请先选择预设'); return; }
+                    if (!confirm('应用预设将替换现行车辆并更新产品/求解器，是否继续？')) return;
+                    try {
+                        const r = await fetch('/schedulePage/param-presets/' + encodeURIComponent(id) + '/apply', { method: 'POST' });
+                        const data = await r.json();
+                        if (!r.ok || !data.success) { alert(data.message || '应用失败'); return; }
+                        _pendingRecommend = { vehicles: data.vehicles, solver: data.solver, products: data.preset?.products || [], note: '来自预设' };
+                        _fillSolverForm(data.solver);
+                        _renderRecommendVehicles(data.vehicles || []);
+                        const noteEl = document.getElementById('recommendNote');
+                        if (noteEl) noteEl.textContent = '已应用预设，可继续在车辆表中微调。';
+                        const applyBtn = document.getElementById('applyRecommendBtn');
+                        if (applyBtn) applyBtn.disabled = false;
+                        loadVehicles(); loadProducts(); loadSolverSettings();
+                        alert('预设已应用');
+                    } catch (e) { console.error(e); alert('应用失败'); }
+                }
+
+                async function saveCurrentAsPreset() {
+                    const name = (document.getElementById('paramPresetName')?.value || '').trim() || prompt('预设名称');
+                    if (!name) return;
+                    const payload = {
+                        name,
+                        note: _pendingRecommend?.note || '',
+                        vehicles: _pendingRecommend ? _readRecommendVehicles() : undefined,
+                        products: _pendingRecommend?.products,
+                        solver: _readSolverForm(),
+                    };
+                    try {
+                        const r = await fetch('/schedulePage/param-presets', {
+                            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+                        });
+                        const data = await r.json();
+                        if (!r.ok) { alert(data.message || '保存失败'); return; }
+                        alert('预设已保存：' + (data.name || name));
+                        const nameInput = document.getElementById('paramPresetName');
+                        if (nameInput) nameInput.value = '';
+                        await loadParamPresets();
+                        const sel = document.getElementById('paramPresetSelect');
+                        if (sel && data.id) sel.value = data.id;
+                    } catch (e) { console.error(e); alert('保存失败'); }
+                }
+
+                async function deleteSelectedPreset() {
+                    const id = document.getElementById('paramPresetSelect')?.value;
+                    if (!id) { alert('请先选择预设'); return; }
+                    if (!confirm('确定删除该预设？')) return;
+                    try {
+                        const r = await fetch('/schedulePage/param-presets/' + encodeURIComponent(id), { method: 'DELETE' });
+                        const data = await r.json().catch(() => ({}));
+                        if (!r.ok) { alert(data.message || '删除失败'); return; }
+                        alert('已删除');
+                        loadParamPresets();
+                    } catch (e) { console.error(e); alert('删除失败'); }
+                }
+
+                const recommendBtn = document.getElementById('recommendParamsBtn');
+                if (recommendBtn) recommendBtn.onclick = () => runRecommend();
+                const applyRecBtn = document.getElementById('applyRecommendBtn');
+                if (applyRecBtn) applyRecBtn.onclick = () => applyRecommend();
+                const saveSolverBtn = document.getElementById('saveSolverBtn');
+                if (saveSolverBtn) saveSolverBtn.onclick = () => saveSolverSettings();
+                const saveCfgBtn = document.getElementById('saveConfigHistoryBtn');
+                if (saveCfgBtn) saveCfgBtn.onclick = () => saveConfigToHistory();
+                const applyPresetBtn = document.getElementById('applyPresetBtn');
+                if (applyPresetBtn) applyPresetBtn.onclick = () => applySelectedPreset();
+                const savePresetBtn = document.getElementById('savePresetBtn');
+                if (savePresetBtn) savePresetBtn.onclick = () => saveCurrentAsPreset();
+                const delPresetBtn = document.getElementById('deletePresetBtn');
+                if (delPresetBtn) delPresetBtn.onclick = () => deleteSelectedPreset();
+
+                loadSolverSettings();
+                loadBindHistoryOptions();
+                loadParamPresets();
+
                 // 首次加载数据
                 loadCustomers(); loadProducts(); loadVehicles(); if (typeof loadTravelTimes === 'function') loadTravelTimes();
             }
@@ -3258,4 +3487,4 @@
     </script>
 </body>
 </html>
-    
+

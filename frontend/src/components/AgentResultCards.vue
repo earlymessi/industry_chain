@@ -40,7 +40,7 @@
       <p v-if="whatifCard.reason" class="muted">{{ whatifCard.reason }}</p>
       <el-table :data="whatifCard.rows" size="small" stripe>
         <el-table-column prop="label" label="方案" min-width="120" />
-        <el-table-column prop="metric" label="指标值" width="100" />
+        <el-table-column prop="metric" label="排程历时（分钟）" width="100" />
         <el-table-column prop="solver" label="算法" width="100" />
         <el-table-column prop="note" label="备注" min-width="100" />
       </el-table>
@@ -75,6 +75,7 @@
 </template>
 
 <script setup>
+import { at, formatMinutes, minutes, originOf, axis, context } from '../utils/businessTime'
 import { computed } from 'vue'
 
 const props = defineProps({
@@ -117,9 +118,9 @@ const whatifCard = computed(() => {
     label: v.label || v.variant_id,
     metric:
       v.best_score != null
-        ? Number(v.best_score).toFixed(2)
+        ? formatMinutes(v.best_score)
         : v.makespan != null
-          ? Number(v.makespan).toFixed(2)
+          ? formatMinutes(v.makespan)
           : '—',
     solver: v.best_solver || v.solver_id || '—',
     note: v.error || '',

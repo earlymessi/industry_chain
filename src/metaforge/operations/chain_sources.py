@@ -43,6 +43,21 @@ def supply_source(root=ROOT):
         return json.loads(path.read_text(encoding='utf-8')) if path.is_file() else default
     data = {'catalog': read('purchased_assembly_parts.json', {'parts': []})['parts'],
             'state': read('purchased_supply_state.json', {'materials': {}, 'deliveries': []})}
+    if root == ROOT:
+        from metaforge.data_foundation.runtime import configured
+        foundation = configured()
+        if foundation:
+            from metaforge.services.outsourced_parts import list_outsourced_parts
+            parts = list_outsourced_parts()
+            data['catalog'] = [{k: p[k] for k in ('id', 'name', 'category', 'supplier', 'workstation', 'safety_stock')} for p in parts]
+            row = foundation.db.legacy_purchased_supply.find_one({'_id':'state'})
+            if row:
+                data['state'] = row['state']
+            else:
+                data['state'] = {
+                    'materials': {p['id']: {'on_hand': p['on_hand']} for p in parts},
+                    'deliveries': [],
+                }
     data['version'] = fingerprint(data)
     return data
 
@@ -52,8 +67,14 @@ def process_catalog():
              'predecessors': d.predecessors} for pid, d in assembly_definitions().items()]
 
 
-def mapped_assembly_rows(rows, units):
+def mapped_assembly_rows(rows, units, process_contract=None):
     """Share exactly the same compatibility checks between picker and importer."""
+    if process_contract:
+        from metaforge.services.qmix_process import validate
+        return validate(rows,units,process_contract)
+    if isinstance(units,bool) or int(units)!=float(units) or not 1<=int(units)<=1000:
+        raise ValueError('组装数量须为1至1000的整数')
+    units=int(units)
     defs = assembly_definitions()
     process_by_ws = {ws: pid for pid, d in defs.items() for ws in d.workstation_ids}
     mapped, found = [], set()
@@ -105,7 +126,7 @@ def assembly_catalog(reader=None):
         for episode, episode_rows in enumerate(payload['episodes'], 1):
             archived_rows.add((payload['units'],fingerprint(episode_rows)))
             reason = ''
-            try: mapped_assembly_rows(episode_rows, payload['units'])
+            try: mapped_assembly_rows(episode_rows, payload['units'],payload.get('process_contract'))
             except ValueError as exc: reason = str(exc)
             rows.append({'id':f"history:{record['id']}:{episode}",'units':payload['units'],'episode':episode,'name':record['name'] + f' / 第{episode}轮','compatible':not reason,'reason':reason,'record_id':record['id'], 'case_id':record.get('case_id')})
     if reader is None:

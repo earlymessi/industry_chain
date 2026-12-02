@@ -1,0 +1,17 @@
+{
+  "id": "b26448fb1d6f4183ae79914903488301",
+  "module": "delivery",
+  "name": "320L冰箱订单计划",
+  "created_at": "2026-11-28T08:22:18.299055+00:00",
+  "version": "43ea708422885baec4414ab01075fad85eed55e53c0d43e5faa62d7617edb77b",
+  "shared_program_id": "orders_80813575e86d4157873dd1c45bea6d75",
+  "native_history_id": null,
+  "algorithm": "订单时间窗配送排程",
+  "units": 10,
+  "task_count": 4,
+  "compatible": true,
+  "span_minutes": 2013.5166666666667,
+  "duration_minutes": 291.51666666666665,
+  "deleted_at": "2026-12-01T10:28:40.398192+00:00",
+  "deletion_reason": "replaced_by_production_recipe_v2"
+}

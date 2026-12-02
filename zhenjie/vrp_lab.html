@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>多周期车辆路径实验平台 | CCDR-PSO + MO-ALNS</title>
+    <title>物流资源管控 · 车辆路径优化</title>
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
@@ -86,6 +86,7 @@
         .embed-nav .btn { font-size: 12px; }
     </style>
     <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<script src="/shared/business-time.js"></script>
 </head>
 <body>
 <div id="app" v-cloak>
@@ -101,7 +102,7 @@
                 <div class="terminal-dot" style="background:#ff5f56"></div>
                 <div class="terminal-dot" style="background:#ffbd2e"></div>
                 <div class="terminal-dot" style="background:#27c93f"></div>
-                <span class="ms-auto text-muted" style="font-size:10px">CCDR-PSO / MO-ALNS ENGINE</span>
+                <span class="ms-auto text-muted" style="font-size:10px">VEHICLE ROUTING ENGINE</span>
             </div>
             <div class="terminal-body" ref="terminalRef">
                 <div v-for="(log, i) in status.logs" :key="i" class="terminal-line">
@@ -211,7 +212,7 @@
 
                     <div class="mes-panel">
                         <div class="panel-header">
-                            <span><i class="fas fa-truck me-2 text-primary"></i> 客户订单（customers_day 结构）</span>
+                            <span><i class="fas fa-truck me-2 text-primary"></i> 订单配送需求</span>
                             <div class="d-flex gap-2 align-items-center">
                                 <select class="form-control-mes" style="width:110px;" v-model.number="orderDay" @change="loadOrders">
                                     <option :value="0">全部天</option>
@@ -219,8 +220,8 @@
                                 </select>
                                 <input class="form-control-mes" style="width:180px;" v-model="orderKeyword" placeholder="搜索客户ID/名称" @keyup.enter="loadOrders">
                                 <button class="btn btn-mes btn-mes-outline" @click="loadOrders"><i class="fas fa-search"></i></button>
-                                <button class="btn btn-mes btn-mes-primary" v-if="!exampleMode" @click="openOrderEditor()"><i class="fas fa-plus me-1"></i>新增</button>
-                                <button class="btn btn-mes btn-mes-outline" v-if="!exampleMode" @click="importOrdersCsv" title="从 CSV 导入到 MongoDB"><i class="fas fa-file-import me-1"></i>导入CSV</button>
+                                <button class="btn btn-mes btn-mes-primary" v-if="!exampleMode && !config.shared_orders" @click="openOrderEditor()"><i class="fas fa-plus me-1"></i>新增</button>
+                                <button class="btn btn-mes btn-mes-outline" v-if="!exampleMode && !config.shared_orders" @click="importOrdersCsv" title="从 CSV 导入到 MongoDB"><i class="fas fa-file-import me-1"></i>导入CSV</button>
                                 <button class="btn btn-mes btn-mes-outline" v-if="!exampleMode" @click="exportOrdersCsv" title="同步回 CSV"><i class="fas fa-file-export me-1"></i>同步CSV</button>
                             </div>
                         </div>
@@ -228,20 +229,21 @@
                             <div v-if="!mongo.connected" class="empty-state">
                                 <i class="fas fa-database"></i>
                                 <p>MongoDB 未连接。请先启动本机服务：<code>Start-Service MongoDB</code></p>
-                                <p class="small text-muted">库名：zhenjie_vrp · 集合：orders · URI：{{ mongo.uri || 'mongodb://127.0.0.1:27017' }}</p>
+                                <p class="small text-muted">库名：{{ mongo.db }} · 集合：{{ mongo.collection }}</p>
                                 <button class="btn btn-mes btn-mes-outline mt-2" @click="fetchConfig">重新检测</button>
                             </div>
                             <div v-else class="overflow-auto" style="max-height:calc(100vh - 280px);">
                                 <table class="table-mes">
                                     <thead>
                                         <tr>
-                                            <th>天</th>
+                                            <th>{{ config.continuous_calendar ? '计划期' : '天' }}</th>
                                             <th>客户ID</th>
                                             <th>客户名称</th>
                                             <th>经度</th>
                                             <th>纬度</th>
-                                            <th>需求</th>
-                                            <th>服务时长</th>
+                                            <th>{{ config.continuous_calendar ? '需求（台）' : '需求' }}</th>
+                                            <th v-if="config.continuous_calendar">载荷（托盘）</th>
+                                            <th>服务时长（分钟）</th>
                                             <th>时间窗起</th>
                                             <th>时间窗止</th>
                                             <th>操作</th>
@@ -249,22 +251,23 @@
                                     </thead>
                                     <tbody>
                                         <tr v-for="row in orders" :key="row.id">
-                                            <td class="text-mono">D{{ row.day }}</td>
+                                            <td class="text-mono">{{ config.continuous_calendar ? '全计划' : 'D'+row.day }}</td>
                                             <td class="text-mono">{{ row.cust_id }}</td>
                                             <td>{{ row.cust_name || '-' }}</td>
                                             <td class="text-mono">{{ row.lon }}</td>
                                             <td class="text-mono">{{ row.lat }}</td>
                                             <td class="text-mono">{{ row.demand }}</td>
-                                            <td class="text-mono">{{ row.service }}</td>
-                                            <td class="text-mono">{{ row.tw_start }}</td>
-                                            <td class="text-mono">{{ row.tw_end }}</td>
+                                            <td v-if="config.continuous_calendar" class="text-mono">{{ row.load_units }}</td>
+                                            <td class="text-mono">{{ row.service }} 分钟</td>
+                                            <td class="text-mono">{{ orderWindowTime(row, row.tw_start) }}</td>
+                                            <td class="text-mono">{{ orderWindowTime(row, row.tw_end) }}</td>
                                             <td>
                                                 <button class="btn btn-mes btn-mes-outline btn-sm me-1" v-if="!exampleMode" @click="openOrderEditor(row)">编辑</button>
-                                                <button class="btn btn-mes btn-mes-outline btn-sm text-danger" v-if="!exampleMode" @click="deleteOrder(row)">删除</button>
+                                                <button class="btn btn-mes btn-mes-outline btn-sm text-danger" v-if="!exampleMode && !config.shared_orders" @click="deleteOrder(row)">删除</button>
                                             </td>
                                         </tr>
                                         <tr v-if="orders.length===0">
-                                            <td colspan="10" class="text-center text-muted py-4">暂无订单，可点击「导入CSV」从 customers_day*.csv 初始化</td>
+                                            <td colspan="10" class="text-center text-muted py-4">暂无配送需求，请先完成供应链订单调度</td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -283,46 +286,46 @@
                                 <div class="row g-3">
                                     <div class="col-md-4">
                                         <div class="cfg-label">所属天 day</div>
-                                        <select class="form-control-mes" v-model.number="orderEditor.day">
+                                        <select class="form-control-mes" v-model.number="orderEditor.day" :disabled="config.shared_orders">
                                             <option v-for="t in dayOptions" :key="t" :value="t">Day {{ t }}</option>
                                         </select>
                                     </div>
                                     <div class="col-md-4">
                                         <div class="cfg-label">客户ID cust_id</div>
-                                        <input class="form-control-mes" v-model="orderEditor.cust_id">
+                                        <input class="form-control-mes" v-model="orderEditor.cust_id" :disabled="config.shared_orders">
                                     </div>
                                     <div class="col-md-4">
                                         <div class="cfg-label">客户名称 cust_name</div>
-                                        <input class="form-control-mes" v-model="orderEditor.cust_name">
+                                        <input class="form-control-mes" v-model="orderEditor.cust_name" :disabled="config.shared_orders">
                                     </div>
                                     <div class="col-md-6">
                                         <div class="cfg-label">经度 lon</div>
-                                        <input type="number" step="0.0001" class="form-control-mes" v-model.number="orderEditor.lon">
+                                        <input type="number" step="0.0001" class="form-control-mes" v-model.number="orderEditor.lon" :disabled="config.shared_orders">
                                     </div>
                                     <div class="col-md-6">
                                         <div class="cfg-label">纬度 lat</div>
-                                        <input type="number" step="0.0001" class="form-control-mes" v-model.number="orderEditor.lat">
+                                        <input type="number" step="0.0001" class="form-control-mes" v-model.number="orderEditor.lat" :disabled="config.shared_orders">
                                     </div>
                                     <div class="col-md-6">
                                         <div class="cfg-label">需求 demand</div>
-                                        <input type="number" step="0.1" class="form-control-mes" v-model.number="orderEditor.demand">
+                                        <input type="number" step="0.1" class="form-control-mes" v-model.number="orderEditor.demand" :disabled="config.shared_orders">
                                     </div>
                                     <div class="col-md-6">
                                         <div class="cfg-label">服务时长 service（分钟）</div>
                                         <input type="number" step="1" class="form-control-mes" v-model.number="orderEditor.service">
                                     </div>
                                     <div class="col-md-6">
-                                        <div class="cfg-label">时间窗起 tw_start（0=08:00）</div>
-                                        <input type="number" step="1" class="form-control-mes" v-model.number="orderEditor.tw_start">
+                                        <div class="cfg-label">收货开始（北京时间）</div>
+                                        <input type="datetime-local" step="60" class="form-control-mes" :value="orderWindowInput(orderEditor, orderEditor.tw_start)" @input="orderEditor.tw_start=windowMinutes(orderEditor,$event.target.value)">
                                     </div>
                                     <div class="col-md-6">
-                                        <div class="cfg-label">时间窗止 tw_end（≤{{ config.defaults?.WORK_MINUTES || 600 }}）</div>
-                                        <input type="number" step="1" class="form-control-mes" v-model.number="orderEditor.tw_end">
+                                        <div class="cfg-label">收货截止（北京时间）</div>
+                                        <input type="datetime-local" step="60" class="form-control-mes" :value="orderWindowInput(orderEditor, orderEditor.tw_end)" @input="orderEditor.tw_end=windowMinutes(orderEditor,$event.target.value)">
                                     </div>
                                 </div>
                                 <div class="text-end mt-4">
                                     <button class="btn btn-mes btn-mes-outline me-2" @click="orderEditor.show=false">取消</button>
-                                    <button class="btn btn-mes btn-mes-primary" @click="saveOrder">保存到 MongoDB</button>
+                                    <button class="btn btn-mes btn-mes-primary" @click="saveOrder">保存</button>
                                 </div>
                             </div>
                         </div>
@@ -336,7 +339,7 @@
                             <div class="mes-panel">
                                 <div class="panel-header">
                                     <span><i class="fas fa-sliders-h me-2 text-primary"></i> 实验参数</span>
-                                    <span class="badge bg-light text-secondary border">CCDR-PSO → MO-ALNS</span>
+                                    <span class="badge bg-light text-secondary border">{{ config.defaults?.CALENDAR_MULTI_TRIP ? 'CCDR-PSO → 连续日历多目标分配' : 'CCDR-PSO → MO-ALNS' }}</span>
                                 </div>
                                 <div class="panel-body">
                                     <div class="nruns-box mb-4">
@@ -376,11 +379,17 @@
                                         </div>
                                         <div class="col-md-4">
                                             <div class="cfg-label">车辆数 K_VEHICLES</div>
-                                            <input type="number" class="form-control-mes" v-model.number="form.k_vehicles" min="1">
+                                            <input type="number" class="form-control-mes" v-model.number="form.k_vehicles" min="1" :disabled="fleetLocked" title="与供应链参数设置共用，请到供应链·参数设置修改">
                                         </div>
                                         <div class="col-md-4">
                                             <div class="cfg-label">车辆容量 VEHICLE_CAP</div>
-                                            <input type="number" class="form-control-mes" v-model.number="form.vehicle_cap" min="1" step="0.1">
+                                            <input type="number" class="form-control-mes" v-model.number="form.vehicle_cap" min="1" step="0.1" :disabled="fleetLocked" title="与供应链参数设置共用，请到供应链·参数设置修改">
+                                        </div>
+                                        <div class="col-12" v-if="fleetLocked">
+                                            <div class="cfg-hint mb-0">
+                                                <i class="fas fa-link me-1"></i>{{ fleetNote || '车队规格与供应链·参数设置共用；此处仅细化算法参数。' }}
+                                                <a href="/new-ui/home/supply-chain/params" class="ms-1" @click.prevent="openSupplyParams">去修改车队</a>
+                                            </div>
                                         </div>
                                         <div class="col-md-4">
                                             <div class="cfg-label">PSO 粒子数</div>
@@ -390,9 +399,18 @@
                                             <div class="cfg-label">PSO 迭代次数</div>
                                             <input type="number" class="form-control-mes" v-model.number="form.n_iters" min="10">
                                         </div>
-                                        <div class="col-md-4">
+                                        <div class="col-md-4" v-if="!config.defaults?.CALENDAR_MULTI_TRIP">
                                             <div class="cfg-label">ALNS 迭代次数</div>
                                             <input type="number" class="form-control-mes" v-model.number="form.alns_iters" min="100">
+                                        </div>
+                                        <div class="col-md-4" v-else>
+                                            <div class="cfg-label">车辆分配搜索上限</div>
+                                            <input type="number" class="form-control-mes" v-model.number="form.calendar_max_states" min="100" max="100000" step="100">
+                                        </div>
+                                        <div class="col-md-6" v-if="config.defaults?.CALENDAR_MULTI_TRIP">
+                                            <div class="cfg-label">车辆启用费（元/辆·本计划）</div>
+                                            <input type="number" class="form-control-mes" v-model.number="form.vehicle_activation_cost" min="0" step="any">
+                                            <div class="cfg-hint mb-0">首次启用收取一次，默认推荐1000元，可修改；0表示不计。允许同车多趟。</div>
                                         </div>
                                     </div>
                                 </div>
@@ -409,14 +427,14 @@
                                             <ul class="mb-0 ps-3 text-secondary" style="font-size:13px; line-height:1.8;">
                                                 <li v-for="f in config.csv_files" :key="f"><code>{{ f }}</code></li>
                                             </ul>
-                                            <div class="cfg-hint mt-2">周期 T={{ config.defaults?.T }} · 车场 {{ config.defaults?.N_DEPOTS }} · 工作时长 {{ config.defaults?.WORK_MINUTES }} 分钟</div>
+                                            <div class="cfg-hint mt-2">{{ config.continuous_calendar ? '完整订单计划' : '周期 T='+config.defaults?.T }} · 车场 {{ config.defaults?.N_DEPOTS }} · {{ config.continuous_calendar ? '计划跨度' : '工作时长' }} {{ config.defaults?.WORK_MINUTES }} 分钟</div>
                                         </div>
                                         <div class="col-md-6">
                                             <div class="fw-bold mb-2" style="font-size:13px;">对比策略</div>
                                             <div class="d-flex flex-column gap-2">
-                                                <div><span class="scheme-tag scheme-b1">Baseline1</span> <span class="text-secondary small ms-1">隔夜调度 + 固定成本</span></div>
-                                                <div><span class="scheme-tag scheme-b2">Baseline2</span> <span class="text-secondary small ms-1">无隔夜调度基线</span></div>
-                                                <div><span class="scheme-tag scheme-s2">Stage2_Balanced</span> <span class="text-secondary small ms-1">主算法 MO-ALNS 均衡解</span></div>
+                                                <div><span class="scheme-tag scheme-b1">Baseline1</span> <span class="text-secondary small ms-1">{{ config.defaults?.CALENDAR_MULTI_TRIP ? '成本优先分配' : '隔夜调度 + 固定成本' }}</span></div>
+                                                <div><span class="scheme-tag scheme-b2">Baseline2</span> <span class="text-secondary small ms-1">{{ config.defaults?.CALENDAR_MULTI_TRIP ? '负荷均衡优先' : '无隔夜调度基线' }}</span></div>
+                                                <div><span class="scheme-tag scheme-s2">Stage2_Balanced</span> <span class="text-secondary small ms-1">{{ config.defaults?.CALENDAR_MULTI_TRIP ? '连续日历多目标折中解' : '主算法 MO-ALNS 均衡解' }}</span></div>
                                             </div>
                                         </div>
                                     </div>
@@ -444,14 +462,14 @@
                                             <strong class="text-mono">{{ form.n_particles }} × {{ form.n_iters }}</strong>
                                         </div>
                                         <div class="d-flex justify-content-between">
-                                            <span class="text-muted">ALNS</span>
-                                            <strong class="text-mono">{{ form.alns_iters }}</strong>
+                                            <span class="text-muted">{{ config.defaults?.CALENDAR_MULTI_TRIP ? '分配搜索上限' : 'ALNS' }}</span>
+                                            <strong class="text-mono">{{ config.defaults?.CALENDAR_MULTI_TRIP ? form.calendar_max_states : form.alns_iters }}</strong>
                                         </div>
                                     </div>
 
                                     <div class="alert alert-warning py-2 small mb-3" v-if="form.n_runs >= 10">
                                         <i class="fas fa-exclamation-triangle me-1"></i>
-                                        实验次数较多时耗时会显著增加（含 OSRM 路网请求与 ALNS 搜索）。
+                                        实验次数较多时耗时会显著增加。
                                     </div>
 
                                     <button class="btn btn-mes btn-mes-primary w-100 py-2 fw-bold mb-2"
@@ -596,8 +614,8 @@
                                             <th>路径数</th>
                                             <th>固定成本</th>
                                             <th>惩罚成本</th>
-                                            <th>平均工时</th>
-                                            <th>工时方差</th>
+                                            <th>平均工时（分钟）</th>
+                                            <th>工时方差（分钟²）</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -632,11 +650,22 @@
                         <div class="col-lg-6">
                             <div class="mes-panel h-100">
                                 <div class="panel-header">
-                                    <span><i class="fas fa-project-diagram me-2 text-primary"></i> 代表性运行 · 帕累托前沿</span>
+                                    <span><i class="fas fa-project-diagram me-2 text-primary"></i> {{ resultData?.pareto_report?.title || '代表性运行 · 帕累托前沿' }}</span>
                                     <a class="btn btn-mes btn-mes-outline btn-sm" :href="artifactUrl('representative_pareto_front.png')" target="_blank">打开原图</a>
                                 </div>
                                 <div class="panel-body">
+                                    <div v-if="resultData?.pareto_report?.message" class="alert alert-info py-2 small">{{ resultData.pareto_report.message }}</div>
                                     <img class="img-preview" :src="artifactUrl('representative_pareto_front.png')" alt="帕累托前沿">
+                                    <template v-if="resultData?.pareto_report?.model === 'calendar_multi_trip'">
+                                        <div class="small text-muted my-2">{{ resultData.pareto_report.cost_formula }}。启用费 {{ fmt(resultData.pareto_report.activation_fee_per_vehicle) }} 元/辆。</div>
+                                        <table class="table table-sm mb-0">
+                                            <thead><tr><th>启用车辆</th><th>总成本（元）</th><th>负荷方差（分钟²）</th><th>各车趟数</th></tr></thead>
+                                            <tbody><tr v-for="(solution, i) in resultData.pareto_report.solutions" :key="i" :class="{'table-primary': solution.chosen}">
+                                                <td>{{ solution.used_vehicles }}<span v-if="solution.chosen"> · 当前</span></td><td>{{ fmt(solution.total_cost) }}</td>
+                                                <td>{{ fmt(solution.var_worktime) }}</td><td>{{ solution.vehicle_trips.join(' / ') }}</td>
+                                            </tr></tbody>
+                                        </table>
+                                    </template>
                                 </div>
                             </div>
                         </div>
@@ -732,6 +761,8 @@ createApp({
         let pollTimer = null;
         let clockTimer = null;
         let formInitialized = false;
+        const fleetLocked = ref(true);
+        const fleetNote = ref('车队规格与供应链·参数设置共用；此处仅细化算法参数。');
 
         const mongo = reactive({
             connected: false, uri: 'mongodb://127.0.0.1:27017',
@@ -740,7 +771,7 @@ createApp({
         const config = reactive({ defaults: {}, csv_files: [], has_cached_results: false });
         const form = reactive({
             n_runs: 10, seed: 2026, k_vehicles: 18, vehicle_cap: 12,
-            n_particles: 60, n_iters: 800, alns_iters: 25000,
+            n_particles: 60, n_iters: 800, alns_iters: 25000, vehicle_activation_cost: 1000, calendar_max_states: 20000,
         });
         const status = reactive({
             status: 'idle', progress: 0, n_runs: 0, current_run: 0,
@@ -748,7 +779,7 @@ createApp({
         });
         const resultData = ref(null);
         const orders = ref([]);
-        const orderDay = ref(1);
+        const orderDay = ref(0);
         const orderKeyword = ref('');
         const orderStats = reactive({ total: 0, by_day: [] });
         const orderEditor = reactive({
@@ -790,6 +821,20 @@ createApp({
             'best_stage2_balanced_vehicle_timeline.csv', 'best_stage2_balanced_vehicle_route_sequence.csv',
         ];
 
+        const orderDayOrigin = row => {
+            const base=window.MetaForgeTime.timestamp(config.order_origin_at) ?? window.MetaForgeTime.context.origin;
+            if (config.continuous_calendar) return base;
+            return Math.floor((base*1000+8*3600000)/86400000)*86400+(Number(row.day)-1)*86400;
+        };
+        const orderWindowInput = (row, value) => window.MetaForgeTime.localInput(value,'minutes',orderDayOrigin(row));
+        const windowMinutes = (row, value) => window.MetaForgeTime.offsetFromLocal(value,'minutes',orderDayOrigin(row));
+        const orderWindowTime = (row, minutes) => {
+            if (config.continuous_calendar) return window.MetaForgeTime.at(Number(minutes),'minutes',window.MetaForgeTime.timestamp(config.order_origin_at));
+            if (!config.order_origin_at) return window.MetaForgeTime.at((row.day-1)*1440+Number(minutes),"minutes");
+            const day = 86400000;
+            const base = Math.floor((Date.parse(config.order_origin_at) + 8 * 3600000) / day) * day;
+            return new Date(base + (row.day - 1) * day + Number(minutes) * 60000).toLocaleString('zh-CN', {timeZone:'Asia/Shanghai', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hour12:false});
+        };
         const fmt = (v, digits = 2) => {
             if (v === null || v === undefined || v === '') return '-';
             const n = Number(v);
@@ -815,16 +860,20 @@ createApp({
         const applyConfig = (data) => {
             Object.assign(config, data);
             if (data.mongo) Object.assign(mongo, data.mongo);
-            // 刷新订单连接状态时保留用户已编辑的实验参数。
-            if (formInitialized) return;
+            fleetLocked.value = data.fleet_locked !== false;
+            fleetNote.value = data.fleet_note || '车队规格与供应链·参数设置共用；此处仅细化算法参数。';
             const d = data.defaults || {};
+            // 车队始终与后端统一源同步；算法参数仅首次灌入，保留人工细化。
+            form.k_vehicles = d.K_VEHICLES ?? form.k_vehicles;
+            form.vehicle_cap = d.VEHICLE_CAP ?? form.vehicle_cap;
+            if (formInitialized) return;
             form.n_runs = d.N_RUNS ?? 10;
             form.seed = d.SEED ?? 2026;
-            form.k_vehicles = d.K_VEHICLES ?? 18;
-            form.vehicle_cap = d.VEHICLE_CAP ?? 12;
             form.n_particles = d.N_PARTICLES ?? 60;
             form.n_iters = d.N_ITERS ?? 800;
             form.alns_iters = d.ALNS_ITERS ?? 25000;
+            form.vehicle_activation_cost = d.VEHICLE_ACTIVATION_COST ?? 1000;
+            form.calendar_max_states = d.CALENDAR_MAX_STATES ?? 20000;
             formInitialized = true;
         };
 
@@ -1004,6 +1053,15 @@ createApp({
             }
         };
 
+        const openSupplyParams = () => {
+            const path = '/new-ui/home/supply-chain/params';
+            if (EMBED_MODE && window.parent && window.parent !== window) {
+                window.parent.postMessage({ type: 'zhenjie-open-supply-params', path: '/home/supply-chain/params' }, location.origin);
+                return;
+            }
+            window.top.location.href = path;
+        };
+
         const startExperiment = async () => {
             const n = Number(form.n_runs);
             if (!Number.isInteger(n) || n < 1 || n > 50) {
@@ -1018,6 +1076,8 @@ createApp({
                         n_runs: n, seed: form.seed, k_vehicles: form.k_vehicles,
                         vehicle_cap: form.vehicle_cap, n_particles: form.n_particles,
                         n_iters: form.n_iters, alns_iters: form.alns_iters, use_mongo: true,
+                        vehicle_activation_cost: form.vehicle_activation_cost,
+                        calendar_max_states: form.calendar_max_states,
                     }),
                 });
                 const json = await res.json();
@@ -1093,14 +1153,14 @@ createApp({
         });
 
         return {
-            exampleMode,
+            exampleMode, fleetLocked, fleetNote,
             page, pageTitle, embedMode, computing, engineOnline, currentTime, cacheBust, mongo,
             config, form, status, resultData, filterScheme, filteredRuns,
             hasCharts, hasMap, terminalRef, downloadFiles, dayOptions,
             orders, orderDay, orderKeyword, orderStats, orderEditor,
             statusLabel, statusColor, statusBadgeClass, stage2MeanCost,
-            fmt, schemeClass, artifactUrl,
-            startExperiment, stopExperiment, loadResults, fetchConfig,
+            fmt, orderWindowTime, orderWindowInput, windowMinutes, schemeClass, artifactUrl,
+            startExperiment, stopExperiment, loadResults, fetchConfig, openSupplyParams,
             goOrders, loadOrders, openOrderEditor, saveOrder, deleteOrder,
             importOrdersCsv, exportOrdersCsv,
         };

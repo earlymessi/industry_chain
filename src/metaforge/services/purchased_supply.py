@@ -1,4 +1,4 @@
-"""外购/外协供应链状态：可编辑库存与供应商发运调度（演示持久化）。"""
+"""外购/外协供应链状态：外协件主数据（Mongo）+ 兼容发运状态。"""
 
 from __future__ import annotations
 
@@ -9,9 +9,16 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from metaforge.services.assembly_readiness import load_purchased_parts_catalog
+from metaforge.services.outsourced_parts import list_outsourced_parts, replace_outsourced_parts
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _STATE_PATH = _REPO_ROOT / "data" / "integration" / "purchased_supply_state.json"
+_DEFAULT_STATE_PATH = _STATE_PATH
+
+
+def _foundation_backend():
+    from metaforge.data_foundation.runtime import active, configured
+    return active() or (configured() if _STATE_PATH == _DEFAULT_STATE_PATH else None)
 
 SUPPLIER_NAMES = [
     "压缩机供应商",
@@ -27,16 +34,19 @@ DELIVERY_PRIORITIES = ("low", "normal", "urgent")
 
 
 def _default_state() -> Dict[str, Any]:
-    catalog = load_purchased_parts_catalog()
     materials: Dict[str, Dict[str, int]] = {}
-    for part in catalog.get("parts") or []:
-        pid = part.get("id")
-        if pid:
-            materials[str(pid)] = {"on_hand": int(part.get("safety_stock") or 30)}
+    for part in list_outsourced_parts():
+        materials[part["id"]] = {"on_hand": int(part.get("on_hand") or 0)}
     return {"materials": materials, "deliveries": []}
 
 
 def load_supply_state() -> Dict[str, Any]:
+    foundation = _foundation_backend()
+    if foundation:
+        row = foundation.db.legacy_purchased_supply.find_one({"_id": "state"})
+        if not row:
+            raise ValueError("统一库未迁入外购状态；不会从默认安全库存虚构现货")
+        return row["state"]
     if not _STATE_PATH.is_file():
         state = _default_state()
         save_supply_state(state)
@@ -51,6 +61,14 @@ def load_supply_state() -> Dict[str, Any]:
 
 
 def save_supply_state(state: Dict[str, Any]) -> Dict[str, Any]:
+    foundation = _foundation_backend()
+    if foundation:
+        state = {"materials": state.get("materials") or {}, "deliveries": state.get("deliveries") or [],
+                 "updated_at": datetime.now(timezone.utc).isoformat()}
+        foundation.db.legacy_purchased_supply.replace_one({"_id": "state"}, {"_id": "state", "state": state}, upsert=True)
+        from .order_flow import refresh_supplies
+        refresh_supplies(state, foundation)
+        return state
     _STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
     state = {
         "materials": state.get("materials") or {},
@@ -83,24 +101,36 @@ def _stock_status(on_hand: int, safety_stock: int, in_transit: int) -> str:
 
 
 def build_supply_chain_status() -> Dict[str, Any]:
-    catalog = load_purchased_parts_catalog()
-    state = load_supply_state()
-    materials_state = state.get("materials") or {}
-    deliveries = list(state.get("deliveries") or [])
+    parts = list_outsourced_parts()
+    try:
+        state = load_supply_state()
+        deliveries = list(state.get("deliveries") or [])
+    except Exception:
+        deliveries = []
 
-    in_transit: List[Dict[str, Any]] = []
     critical_shortages: List[Dict[str, Any]] = []
-    parts = catalog.get("parts") or []
+    material_overview: List[Dict[str, Any]] = []
+    suppliers = sorted({str(p.get("supplier") or "") for p in parts if p.get("supplier")})
 
     for part in parts:
-        pid = str(part.get("id") or "")
-        if not pid:
-            continue
-        on_hand = int((materials_state.get(pid) or {}).get("on_hand") or 0)
+        pid = part["id"]
+        on_hand = int(part.get("on_hand") or 0)
         safety = int(part.get("safety_stock") or 0)
         transit_qty = _in_transit_qty(pid, deliveries)
         status = _stock_status(on_hand, safety, transit_qty)
-
+        material_overview.append(
+            {
+                "id": pid,
+                "name": part.get("name"),
+                "category": part.get("category"),
+                "supplier": part.get("supplier"),
+                "workstation": part.get("workstation"),
+                "safety_stock": safety,
+                "on_hand": on_hand,
+                "in_transit_qty": transit_qty,
+                "stock_status": status,
+            }
+        )
         if status in ("缺料", "紧张"):
             critical_shortages.append(
                 {
@@ -111,21 +141,19 @@ def build_supply_chain_status() -> Dict[str, Any]:
                 }
             )
 
-    for d in deliveries:
-        if d.get("status") != "on_the_way":
-            continue
-        in_transit.append(
-            {
-                "id": d.get("id"),
-                "supplier_name": d.get("supplier_name"),
-                "material": d.get("material_id"),
-                "quantity": int(d.get("quantity") or 0),
-                "estimated_arrival": float(d.get("eta_minutes") or 0),
-                "status": "on_the_way",
-                "priority": d.get("priority") or "normal",
-            }
-        )
-
+    in_transit = [
+        {
+            "id": d.get("id"),
+            "supplier_name": d.get("supplier_name"),
+            "material": d.get("material_id"),
+            "quantity": int(d.get("quantity") or 0),
+            "estimated_arrival": float(d.get("eta_minutes") or 0),
+            "status": "on_the_way",
+            "priority": d.get("priority") or "normal",
+        }
+        for d in deliveries
+        if d.get("status") == "on_the_way"
+    ]
     delivery_schedule = [
         {
             "scheduled_time": float(d.get("eta_minutes") or 0),
@@ -139,7 +167,7 @@ def build_supply_chain_status() -> Dict[str, Any]:
         for d in deliveries
         if d.get("status") in ("planned", "on_the_way")
     ]
-
+    supplier_names = suppliers or list(SUPPLIER_NAMES)
     supplier_performance = [
         {
             "supplier_id": i,
@@ -150,28 +178,11 @@ def build_supply_chain_status() -> Dict[str, Any]:
             "avg_delivery_time": 15,
             "status": "normal",
             "active_deliveries": sum(
-                1
-                for d in deliveries
-                if d.get("supplier_name") == name and d.get("status") == "on_the_way"
+                1 for d in deliveries if d.get("supplier_name") == name and d.get("status") == "on_the_way"
             ),
         }
-        for i, name in enumerate(SUPPLIER_NAMES)
+        for i, name in enumerate(supplier_names)
     ]
-
-    material_overview = []
-    for part in parts:
-        pid = str(part.get("id") or "")
-        on_hand = int((materials_state.get(pid) or {}).get("on_hand") or 0)
-        transit_qty = _in_transit_qty(pid, deliveries)
-        safety = int(part.get("safety_stock") or 0)
-        material_overview.append(
-            {
-                **part,
-                "on_hand": on_hand,
-                "in_transit_qty": transit_qty,
-                "stock_status": _stock_status(on_hand, safety, transit_qty),
-            }
-        )
 
     return {
         "in_transit": in_transit,
@@ -181,7 +192,8 @@ def build_supply_chain_status() -> Dict[str, Any]:
         "materials_overview": material_overview,
         "deliveries": deliveries,
         "summary": {
-            "total_suppliers": len(SUPPLIER_NAMES),
+            "total_parts": len(material_overview),
+            "total_suppliers": len(supplier_names),
             "active_deliveries": sum(1 for d in deliveries if d.get("status") == "on_the_way"),
             "pending_deliveries": sum(1 for d in deliveries if d.get("status") == "planned"),
             "shortage_alerts": len(critical_shortages),
@@ -195,23 +207,32 @@ def get_full_state_view() -> Dict[str, Any]:
         "catalog": load_purchased_parts_catalog(),
         "materials": status["materials_overview"],
         "deliveries": status["deliveries"],
-        "suppliers": SUPPLIER_NAMES,
+        "suppliers": sorted({m.get("supplier") for m in status["materials_overview"] if m.get("supplier")})
+        or list(SUPPLIER_NAMES),
         "summary": status["summary"],
     }
 
 
 def update_supply_state(payload: Dict[str, Any]) -> Dict[str, Any]:
-    state = load_supply_state()
-    catalog_ids = {str(p.get("id")) for p in (load_purchased_parts_catalog().get("parts") or []) if p.get("id")}
+    # 外协件整表替换（主路径）
+    if "parts" in payload and isinstance(payload["parts"], list):
+        replace_outsourced_parts(payload["parts"])
+        return get_full_state_view()
 
+    # 兼容旧：仅改 on_hand / deliveries
+    parts = list_outsourced_parts()
+    by_id = {p["id"]: dict(p) for p in parts}
     if "materials" in payload and isinstance(payload["materials"], dict):
-        merged = dict(state.get("materials") or {})
         for mid, row in payload["materials"].items():
-            if mid not in catalog_ids:
+            if mid not in by_id or not isinstance(row, dict) or "on_hand" not in row:
                 continue
-            if isinstance(row, dict) and "on_hand" in row:
-                merged[mid] = {"on_hand": max(0, int(row["on_hand"]))}
-        state["materials"] = merged
+            by_id[mid]["on_hand"] = max(0, int(row["on_hand"]))
+        replace_outsourced_parts(list(by_id.values()))
+
+    state = load_supply_state()
+    catalog_ids = set(by_id.keys()) or {
+        str(p.get("id")) for p in (load_purchased_parts_catalog().get("parts") or []) if p.get("id")
+    }
 
     if "deliveries" in payload and isinstance(payload["deliveries"], list):
         cleaned: List[Dict[str, Any]] = []
@@ -239,8 +260,11 @@ def update_supply_state(payload: Dict[str, Any]) -> Dict[str, Any]:
                 }
             )
         state["deliveries"] = cleaned
+        # 库存已由 outsourced_parts 同步；保留 deliveries
+        materials = {pid: {"on_hand": int(by_id[pid]["on_hand"])} for pid in by_id} if by_id else state.get("materials")
+        state["materials"] = materials or state.get("materials") or {}
+        save_supply_state(state)
 
-    save_supply_state(state)
     return get_full_state_view()
 
 

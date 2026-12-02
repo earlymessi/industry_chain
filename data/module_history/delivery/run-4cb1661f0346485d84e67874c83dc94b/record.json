@@ -1,0 +1,12 @@
+{
+  "id": "run-4cb1661f0346485d84e67874c83dc94b",
+  "module": "delivery",
+  "name": "配送 20261201 195924",
+  "created_at": "2026-12-01T11:59:24.226649+00:00",
+  "version": "bf70d5385e498461d32b830e30148bd7f41c71e8819168d9c8bab425b3407650",
+  "algorithm": "CCDR-PSO + MO-ALNS",
+  "units": 330.0,
+  "task_count": 12,
+  "route_count": 4,
+  "compatible": true
+}

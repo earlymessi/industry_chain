@@ -111,40 +111,32 @@ def S3_groupDPtime(G, DBT, produce, timespan, X, takt):
 import numpy as np
 
 def is_valid_dbt_item(item):
-    # None 直接无效
+    """判断 DBT 批次是否存在。开始时间为 0 仍是合法批次，不能当无效丢掉。"""
     if item is None:
         return False
 
-    # 如果直接是 ndarray：认为只要有非零或非空就有效
     if isinstance(item, np.ndarray):
-        return item.size > 0 and np.any(item != 0)
+        return item.size > 0
 
-    # 正常情况：list/tuple
     if isinstance(item, (list, tuple)):
         if len(item) == 0:
             return False
-        # 批次里每段可能是 list/ndarray/标量
         for seg in item:
             if seg is None:
                 continue
             if isinstance(seg, np.ndarray):
-                if seg.size > 0 and np.any(seg != 0):
+                if seg.size > 0:
                     return True
             elif isinstance(seg, (list, tuple)):
-                if len(seg) > 0 and any(float(x) != 0 for x in seg):
+                if len(seg) > 0:
                     return True
             else:
-                # 标量
-                try:
-                    if float(seg) != 0:
-                        return True
-                except:
-                    pass
-        # 全是 0/空 => 无效
+                return True
+        # 全是空片段（如 [[], [], []]）才视为无批次
         return False
 
-    # 其它标量类型
     try:
-        return float(item) != 0
-    except:
+        float(item)
+        return True
+    except Exception:
         return bool(item)

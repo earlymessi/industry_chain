@@ -30,6 +30,8 @@ import time
 from dataclasses import dataclass
 from typing import List, Tuple, Dict, Any, Optional
 import colorsys
+import json
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -63,6 +65,13 @@ CFG: Dict[str, Any] = {
     # cost weights ----
     "W_DIST": 10.0,
     "W_ROUTE_FIXED": 200.0,
+    # Shared order calendars allow vehicle reuse. Mobilization is charged once
+    # per vehicle in the complete plan, in addition to the per-trip charge.
+    "VEHICLE_ACTIVATION_COST": 1000.0,
+    "CALENDAR_MULTI_TRIP": False,
+    "CALENDAR_LOADING_MINUTES": 10.0,
+    "CALENDAR_MAX_STATES": 20000,
+    "CALENDAR_BEAM_WIDTH": 256,
     "W_TW_LATE": 50.0,
     "W_DEPOT_LATE": 30.0,
     "W_CAPACITY": 5000.0,
@@ -138,6 +147,7 @@ CFG: Dict[str, Any] = {
     "ALNS_IMPROV_PER_RUN_CSV": "alns_improvement_per_run.csv",
     "ALNS_IMPROV_SUMMARY_CSV": "alns_improvement_summary.csv",
     "REP_PARETO_PNG": "representative_pareto_front.png",
+    "REP_PARETO_JSON": "representative_pareto_front.json",
     "REP_WORKTIME_PNG": "representative_vehicle_worktime_hist.png",
     "BEST_STAGE2_TIMELINE_CSV": "best_stage2_balanced_vehicle_timeline.csv",
     "BEST_STAGE2_ROUTE_SEQ_CSV": "best_stage2_balanced_vehicle_route_sequence.csv",
@@ -168,6 +178,9 @@ class Customer:
     demand: float
     service: float
     tw: Tuple[float, float]
+    load_units: Optional[float] = None
+    depart_not_before: float = 0.0
+    return_not_after: float = float('inf')
 
 
 # =========================================================
@@ -212,6 +225,15 @@ def osrm_table_blockwise(base: str, coords: List[Tuple[float, float]], max_coord
       dist_km: (N,N)
       dur_min: (N,N)
     """
+    if cfg.get('NETWORK_MODE') == 'simulation':
+        count=len(coords);dist=np.zeros((count,count));duration=np.zeros((count,count))
+        for i,(lon1,lat1) in enumerate(coords):
+            for j,(lon2,lat2) in enumerate(coords):
+                la1,la2=math.radians(lat1),math.radians(lat2)
+                angle=math.sin((la2-la1)/2)**2+math.cos(la1)*math.cos(la2)*math.sin(math.radians(lon2-lon1)/2)**2
+                dist[i,j]=6371*2*math.asin(min(1,math.sqrt(angle)))*1.2
+                duration[i,j]=dist[i,j]/60*60
+        return dist,duration
     N = len(coords)
     if N == 0:
         return np.zeros((0, 0), dtype=float), np.zeros((0, 0), dtype=float)
@@ -307,6 +329,8 @@ def osrm_route_geometry(base: str, coords: List[Tuple[float, float]], timeout: i
     Get route geometry from OSRM route API as GeoJSON LineString.
     coords: ordered list of (lon, lat), len>=2
     """
+    if cfg.get('NETWORK_MODE') == 'simulation':
+        return {'type':'LineString','coordinates':[list(p) for p in coords]} if len(coords)>1 else None
     if len(coords) < 2:
         return None
     key = tuple((round(lon, 6), round(lat, 6)) for lon, lat in coords)
@@ -339,12 +363,12 @@ def minute_to_clock_str(x: float) -> str:
 def simulate_route(dep_start, dep_end, route, depots, customers,
                    dist_dc_km, dist_cc_km, dist_cd_km,
                    time_dc_min, time_cc_min, time_cd_min,
-                   return_timeline: bool = False):
+                   return_timeline: bool = False, departure_not_before: float = 0.0):
     if not route:
         empty_timeline = []
         return 0.0, depots[dep_start].tw[0], 0.0, 0.0, 0.0, empty_timeline
 
-    t = depots[dep_start].tw[0]
+    t = max(depots[dep_start].tw[0], departure_not_before, max(customers[cid].depart_not_before for cid in route))
     dist_total = 0.0
     tw_late_sum = 0.0
     load = 0.0
@@ -366,7 +390,7 @@ def simulate_route(dep_start, dep_end, route, depots, customers,
 
     for cid in route:
         c = customers[cid]
-        load += c.demand
+        load += c.demand if c.load_units is None else c.load_units
 
         if prev is None:
             d_km = dist_dc_km[dep_start, cid]
@@ -404,7 +428,7 @@ def simulate_route(dep_start, dep_end, route, depots, customers,
     dist_total += d_back
     back_time = t + dt_back
 
-    depot_close = depots[dep_end].tw[1]
+    depot_close = min(depots[dep_end].tw[1],min(customers[cid].return_not_after for cid in route))
     depot_late = max(0.0, back_time - depot_close)
 
     if return_timeline:
@@ -426,7 +450,7 @@ def simulate_route(dep_start, dep_end, route, depots, customers,
 def route_cost_and_stats(dep_start, dep_end, route, depots, customers,
                          dist_dc_km, dist_cc_km, dist_cd_km,
                          time_dc_min, time_cc_min, time_cd_min, cfg,
-                         return_timeline: bool = False):
+                         return_timeline: bool = False, departure_not_before: float = 0.0):
     if not route:
         stats = {
             "dist_km": 0.0,
@@ -451,7 +475,7 @@ def route_cost_and_stats(dep_start, dep_end, route, depots, customers,
         dep_start, dep_end, route, depots, customers,
         dist_dc_km, dist_cc_km, dist_cd_km,
         time_dc_min, time_cc_min, time_cd_min,
-        return_timeline=return_timeline
+        return_timeline=return_timeline, departure_not_before=departure_not_before
     )
     cap_excess = max(0.0, load - float(cfg["VEHICLE_CAP"]))
 
@@ -463,7 +487,8 @@ def route_cost_and_stats(dep_start, dep_end, route, depots, customers,
     penalty_cost = tw_late_cost + depot_late_cost + capacity_cost
 
     cost = fixed_cost + dist_cost + penalty_cost
-    worktime = back_t - depots[dep_start].tw[0]
+    departure=max(depots[dep_start].tw[0], departure_not_before, max(customers[cid].depart_not_before for cid in route))
+    worktime = back_t - departure
     stats = {
         "dist_km": dist_r,
         "back_time": back_t,
@@ -472,6 +497,7 @@ def route_cost_and_stats(dep_start, dep_end, route, depots, customers,
         "load": load,
         "cap_excess": cap_excess,
         "worktime_min": worktime,
+        "start_time_min": departure,
         "fixed_cost": fixed_cost,
         "dist_cost": dist_cost,
         "tw_late_cost": tw_late_cost,
@@ -530,7 +556,7 @@ def decode_cost_driven_split(order, dep_assign, cut, end_pref,
         cur_load = 0.0
 
         for cid in seq:
-            dem = customers[cid].demand
+            dem = customers[cid].demand if customers[cid].load_units is None else customers[cid].load_units
             must_cut = (cur_load + dem > float(cfg["VEHICLE_CAP"])) if cfg["FORCE_CUT_IF_CAPACITY"] else False
 
             if len(cur) == 0:
@@ -1889,17 +1915,10 @@ def make_map_multi_day(depots: List[Depot],
     center = (sum(all_lat) / len(all_lat), sum(all_lon) / len(all_lon))
 
     m = folium.Map(location=center, zoom_start=int(cfg["MAP_ZOOM"]), tiles=None, control_scale=True)
+    m.fit_bounds([[min(all_lat), min(all_lon)], [max(all_lat), max(all_lon)]], padding=(35, 35), max_zoom=13)
 
     # ---- base layers ----
     folium.TileLayer("OpenStreetMap", name="OpenStreetMap", control=True).add_to(m)
-    folium.TileLayer("CartoDB Positron", name="CartoDB Positron", control=True).add_to(m)
-    folium.TileLayer("CartoDB Voyager", name="CartoDB Voyager", control=True).add_to(m)
-    folium.TileLayer(
-        tiles='http://webrd02.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=7&x={x}&y={y}&z={z}',
-        attr='高德地图',
-        name='Gaode Map',
-        control=True
-    ).add_to(m)
     # depots markers + labels
     depot_layer = folium.FeatureGroup(name="Depots", show=True)
     depot_layer.add_to(m)
@@ -1968,7 +1987,7 @@ def make_map_multi_day(depots: List[Depot],
         for r_idx, r in enumerate(routes_t):
             vid = chosen_rtov[t][r_idx]
             e = int(chosen_end[t][r_idx])
-            if vid in used:
+            if vid in used and not cfg.get('CALENDAR_MULTI_TRIP'):
                 continue
             used.add(vid)
             s = loc[vid]
@@ -2048,27 +2067,37 @@ def make_map_multi_day(depots: List[Depot],
 # PLOTS
 # =========================================================
 def plot_pareto_with_baselines(pareto_points, base1, base2, chosen=None, out_png="representative_pareto_front.png"):
-    pts = sorted(pareto_points, key=lambda x: x[0])
+    from zhenjie.pareto_report import unique_points
+    pts = unique_points(pareto_points)
     xs = [p[0] for p in pts]
     ys = [p[1] for p in pts]
 
     plt.figure(figsize=(8.0, 6.0))
-    plt.scatter(xs, ys, alpha=0.75, label="Pareto solutions")
-    plt.scatter([base1[0]], [base1[1]], marker="X", s=160, label="Baseline1")
-    plt.scatter([base2[0]], [base2[1]], marker="X", s=160, label="Baseline2")
-
-    if chosen is not None:
-        plt.scatter([chosen[0]], [chosen[1]], marker="D", s=130, label="Balanced")
-        plt.annotate(
-            f"Balanced\ncost={chosen[0]:.2f}\nvar={chosen[1]:.2f}",
-            (chosen[0], chosen[1]),
-            xytext=(8, 8),
-            textcoords="offset points"
-        )
+    if len(pts) > 1:
+        plt.plot(xs, ys, '-o', alpha=0.75, label=f"Non-dominated solutions ({len(pts)})")
+    else:
+        plt.scatter(xs, ys, s=100, label="Single non-dominated objective point")
+    # Group identical markers; never jitter objective values to manufacture a front.
+    groups = []
+    for name, point in [('Baseline1', base1), ('Baseline2', base2), ('Balanced', chosen)]:
+        if point is None: continue
+        matches = [g for g in groups if len(unique_points([g[0], point])) == 1]
+        if matches: matches[0][1].append(name)
+        else: groups.append([point, [name]])
+    all_points = pts + [g[0] for g in groups]
+    xmid = (min(p[0] for p in all_points) + max(p[0] for p in all_points)) / 2 if all_points else 0
+    ymid = (min(p[1] for p in all_points) + max(p[1] for p in all_points)) / 2 if all_points else 0
+    for point, names in groups:
+        label = ' / '.join(names)
+        plt.scatter([point[0]], [point[1]], marker='D' if 'Balanced' in names else 'X', s=130, label=label)
+        plt.annotate(f"{label}\ncost={point[0]:.2f}\nvar={point[1]:.2f}", point,
+                     xytext=(-10 if point[0] > xmid else 10, -12 if point[1] > ymid else 10),
+                     ha='right' if point[0] > xmid else 'left', va='top' if point[1] > ymid else 'bottom',
+                     fontsize=9, textcoords='offset points')
 
     plt.xlabel("Total Cost")
-    plt.ylabel("Var(Total Worktime per Vehicle)")
-    plt.title("Representative Run: Pareto Front with Baselines")
+    plt.ylabel("Var(Total Worktime per Vehicle) [min^2]")
+    plt.title("Representative Run: Single Non-dominated Solution" if len(pts) == 1 else "Representative Run: Pareto Front")
     plt.grid(True, alpha=0.3)
     plt.legend()
     plt.tight_layout()
@@ -2085,7 +2114,7 @@ def plot_vehicle_worktime_histograms(b1_Ak, b2_Ak, alns_Ak, out_png="representat
     schemes = [
         ("Baseline1", b1_Ak),
         ("Baseline2", b2_Ak),
-        ("Stage-2 Balanced(ALNS)", alns_Ak),
+        ("Stage-2 Balanced", alns_Ak),
     ]
 
     for ax, (title, vals) in zip(axes, schemes):
@@ -2209,6 +2238,7 @@ def export_stage2_vehicle_timeline(
     init_locs,
     route_to_vehicle,
     end_choice,
+    route_stats=None,
 ):
     T = len(days_routes)
 
@@ -2226,12 +2256,15 @@ def export_stage2_vehicle_timeline(
             dep_end = int(end_choice[t][r_idx])
             seq = r["route"]
 
-            cost, st = route_cost_and_stats(
-                dep_start, dep_end, seq, depots, customers,
-                mats["dist_dc_km"], mats["dist_cc_km"], mats["dist_cd_km"],
-                mats["time_dc_min"], mats["time_cc_min"], mats["time_cd_min"],
-                cfg, return_timeline=True
-            )
+            if route_stats is not None:
+                st = route_stats[t][r_idx]
+            else:
+                cost, st = route_cost_and_stats(
+                    dep_start, dep_end, seq, depots, customers,
+                    mats["dist_dc_km"], mats["dist_cc_km"], mats["dist_cd_km"],
+                    mats["time_dc_min"], mats["time_cc_min"], mats["time_cd_min"],
+                    cfg, return_timeline=True
+                )
 
             cust_ids = [customers[cid].cust_id for cid in seq]
             seq_rows.append({
@@ -2241,9 +2274,9 @@ def export_stage2_vehicle_timeline(
                 "vehicle_id": vid + 1,
                 "start_depot": dep_start,
                 "end_depot": dep_end,
-                "start_time_min": depots[dep_start].tw[0],
+                "start_time_min": st['start_time_min'],
                 "end_time_min": st["back_time"],
-                "start_time_clock": minute_to_clock_str(depots[dep_start].tw[0]),
+                "start_time_clock": minute_to_clock_str(st['start_time_min']),
                 "end_time_clock": minute_to_clock_str(st["back_time"]),
                 "customer_seq_internal": str(seq),
                 "customer_seq_cust_id": str(cust_ids),
@@ -2297,6 +2330,9 @@ def build_run_result_rows(run_id: int, scheme_summary: Dict[str, Any]) -> Dict[s
         "var_worktime": scheme_summary["var_worktime"],
         "max_worktime_min": scheme_summary["max_worktime_min"],
         "min_worktime_min": scheme_summary["min_worktime_min"],
+        "used_vehicles": scheme_summary.get('used_vehicles', 0),
+        "activation_cost": scheme_summary.get('activation_cost', 0.0),
+        "trip_fixed_cost": scheme_summary.get('trip_fixed_cost', scheme_summary['fixed_cost']),
     }
     return row
 
@@ -2419,7 +2455,7 @@ def load_instance_and_matrices(cfg, day_frames: Optional[List[pd.DataFrame]] = N
     M = int(cfg["N_DEPOTS"])
 
     # ---- depots (fixed, 5 days common) ----
-    depot_ll = [
+    depot_ll = cfg.get("DEPOT_COORDS") or [
         (120.093, 36.074),
         (120.426, 36.143),
         (120.363, 36.337),
@@ -2482,6 +2518,9 @@ def load_instance_and_matrices(cfg, day_frames: Optional[List[pd.DataFrame]] = N
         df_act = df[df["demand"] > 0.0].reset_index(drop=True)
         act_customers: List[Customer] = []
         for i, row in df_act.iterrows():
+            def optional(name,default):
+                value=row.get(name)
+                return float(value) if value is not None and pd.notna(value) else default
             act_customers.append(Customer(
                 idx=i,
                 cust_id=row["cust_id"],
@@ -2489,7 +2528,9 @@ def load_instance_and_matrices(cfg, day_frames: Optional[List[pd.DataFrame]] = N
                 lat=float(row["lat"]),
                 demand=float(row["demand"]),
                 service=float(row["service"]),
-                tw=(float(row["tw_start"]), float(row["tw_end"]))
+                tw=(float(row["tw_start"]), float(row["tw_end"])),
+                load_units=optional('load_units',None),depart_not_before=optional('depart_not_before',0),
+                return_not_after=optional('return_not_after_min',float('inf')),
             ))
         customers_days_active.append(act_customers)
 
@@ -2503,6 +2544,16 @@ def load_instance_and_matrices(cfg, day_frames: Optional[List[pd.DataFrame]] = N
             timeout=int(cfg["OSRM_TIMEOUT"]),
             cfg=cfg
         )
+
+        if cfg.get('SHARED_PLAN'):
+            site_ids=[cfg['SHARED_DEPOT_SITE']]+df_act['destination_site_id'].tolist()
+            roads=cfg['SHARED_TRAVEL_SECONDS']
+            for i,origin in enumerate(site_ids):
+                for j,destination in enumerate(site_ids):
+                    if origin==destination:dur_min_all[i,j]=0
+                    elif origin+'|'+destination not in roads:
+                        raise ValueError('订单计划缺少车辆路段耗时，不能另造一套旅行时间')
+                    else:dur_min_all[i,j]=float(roads[origin+'|'+destination])/60
 
         N = len(act_customers)
         if N == 0:
@@ -2543,7 +2594,7 @@ def load_instance_and_matrices(cfg, day_frames: Optional[List[pd.DataFrame]] = N
 # =========================================================
 # SINGLE RUN
 # =========================================================
-def run_single_experiment(instance: Dict[str, Any], cfg: Dict[str, Any], run_id: int):
+def run_single_experiment(instance: Dict[str, Any], cfg: Dict[str, Any], run_id: int, should_stop=None):
     depots = instance["depots"]
     customers_days_all = instance["customers_days_all"]
     customers_days_active = instance["customers_days_active"]
@@ -2585,15 +2636,19 @@ def run_single_experiment(instance: Dict[str, Any], cfg: Dict[str, Any], run_id:
             depots, customers,
             mats["dist_dc_km"], mats["dist_cc_km"], mats["dist_cd_km"],
             mats["time_dc_min"], mats["time_cc_min"], mats["time_cd_min"],
-            cfg, seed=seed_stage1 + 100 * t, K=K
+            cfg, seed=seed_stage1 + 100 * t, K=max(K, len(customers)) if cfg.get('CALENDAR_MULTI_TRIP') else K
         )
         best_cost, best_sum = solver.optimize()
         routes = best_sum["routes"]
-        if len(routes) > K:
+        if len(routes) > K and not cfg.get('CALENDAR_MULTI_TRIP'):
             raise RuntimeError(f"[Run {run_id + 1} Day {t+1}] routes={len(routes)} > K={K}，请增大K或调参数。")
         days_routes.append(routes)
         day_cost_indep.append(best_cost)
         print(f"Run {run_id + 1} Day {t+1}: routes={len(routes)} indep_cost={best_cost:.2f}")
+
+    if cfg.get('CALENDAR_MULTI_TRIP'):
+        from zhenjie.calendar_dispatch import run_calendar_experiment
+        return run_calendar_experiment(instance, days_routes, cfg, run_id, should_stop=should_stop)
 
     need = start_need_from_stage1(days_routes, M)
     init_locs = build_init_locs_match_need(K, need[0])
@@ -2769,7 +2824,7 @@ def run_multi_experiments(instance: Dict[str, Any], cfg: Dict[str, Any], on_prog
                 "message": f"开始第 {run_id + 1}/{n_runs} 次实验...",
             })
 
-        run_data = run_single_experiment(instance, cfg, run_id)
+        run_data = run_single_experiment(instance, cfg, run_id, should_stop=should_stop)
         all_run_data.append(run_data)
 
         rows_long.append(build_run_result_rows(run_id, run_data["baseline1"]["summary"]))
@@ -2833,6 +2888,12 @@ def produce_representative_figures(rep_run_id: int, all_run_data: List[Dict[str,
     b1 = run["baseline1"]
     b2 = run["baseline2"]
     balanced = (run["stage2"]["balanced_cost"], run["stage2"]["balanced_var"])
+    from zhenjie.pareto_report import make_report
+    report = make_report(pareto, (b1['cost'], b1['var_worktime']),
+                         (b2['cost'], b2['var_worktime']), balanced, cfg)
+    report['rep_run_id'] = rep_run_id
+    report.update(run['stage2'].get('calendar_report') or {})
+    Path(cfg['REP_PARETO_JSON']).write_text(json.dumps(report, ensure_ascii=False), encoding='utf-8')
 
     plot_pareto_with_baselines(
         pareto_points=pareto,
@@ -2877,6 +2938,7 @@ def produce_best_stage2_outputs(best_run_id: int, all_run_data: List[Dict[str, A
         init_locs=run["init_locs"],
         route_to_vehicle=run["stage2"]["balanced_rtov"],
         end_choice=run["stage2"]["balanced_end"],
+        route_stats=run['stage2'].get('route_stats'),
     )
     timeline_df.to_csv(cfg["BEST_STAGE2_TIMELINE_CSV"], index=False, encoding="utf-8-sig")
     seq_df.to_csv(cfg["BEST_STAGE2_ROUTE_SEQ_CSV"], index=False, encoding="utf-8-sig")
@@ -2981,6 +3043,7 @@ def run_pipeline(
         "n_runs": int(cfg["N_RUNS"]),
         "rep_run_id": int(rep_run_id),
         "best_stage2_run_id": int(best_stage2_run_id),
+        "pareto_report": json.loads(Path(cfg['REP_PARETO_JSON']).read_text(encoding='utf-8')),
         "summary": df_summary.to_dict(orient="records"),
         "best_runs": df_best.to_dict(orient="records"),
         "runs": df_runs_long.to_dict(orient="records"),

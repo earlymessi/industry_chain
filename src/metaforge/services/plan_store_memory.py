@@ -53,6 +53,14 @@ class InMemoryPlanCollection:
     def __init__(self) -> None:
         self._by_id: Dict[ObjectId, Dict[str, Any]] = {}
 
+    @staticmethod
+    def _matches(doc, query):
+        for key, value in query.items():
+            if isinstance(value, dict) and set(value)=={'$exists'}:
+                if (key in doc)!=bool(value['$exists']):return False
+            elif doc.get(key)!=value:return False
+        return True
+
     def insert_one(self, doc: Dict[str, Any]) -> _InsertResult:
         oid = ObjectId()
         stored = deepcopy(doc)
@@ -69,9 +77,9 @@ class InMemoryPlanCollection:
                 except Exception:
                     return None
             doc = self._by_id.get(oid)
-            return deepcopy(doc) if doc else None
+            return deepcopy(doc) if doc and self._matches(doc,{**query,'_id':oid}) else None
         for doc in self._by_id.values():
-            if all(doc.get(k) == v for k, v in query.items()):
+            if self._matches(doc,query):
                 return deepcopy(doc)
         return None
 
@@ -82,7 +90,7 @@ class InMemoryPlanCollection:
             return _MemoryCursor(docs)
         out = []
         for doc in docs:
-            if all(doc.get(k) == v for k, v in query.items()):
+            if self._matches(doc,query):
                 out.append(doc)
         return _MemoryCursor(out)
 

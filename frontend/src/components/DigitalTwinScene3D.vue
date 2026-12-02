@@ -3,7 +3,7 @@
     <div v-if="machines.length" ref="containerRef" class="scene-canvas" />
     <el-empty v-else description="暂无机台布局" :image-size="64" />
     <div v-if="hoverText" class="hover-tip">{{ hoverText }}</div>
-    <div v-if="machines.length" class="hint">滚轮缩放 · 右键平移</div>
+    <div v-if="machines.length" class="hint">左键旋转 · 滚轮缩放 · 右键平移</div>
   </div>
 </template>
 
@@ -25,6 +25,7 @@ const props = defineProps({
   machines: { type: Array, default: () => [] },
   agvs: { type: Array, default: () => [] },
   staff: { type: Array, default: () => [] },
+  paths:{type:Array,default:()=>[]},simTime:{type:Number,default:0},motionSeconds:{type:Number,default:0},
 })
 
 const containerRef = ref(null)
@@ -49,12 +50,37 @@ let aisleMesh = null
 let gridHelper = null
 let envGroup = null
 let sunLight = null
+let routeGroup=null,layoutKey=''
+const trails=new Map()
+
+function addLabel(group,text,y,width){
+  const canvas=document.createElement('canvas');canvas.width=384;canvas.height=64
+  const ctx=canvas.getContext('2d');ctx.fillStyle='rgba(14,28,43,.82)';ctx.roundRect(2,2,380,60,10);ctx.fill();ctx.font='24px sans-serif';ctx.fillStyle='#d9edff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,192,32,360)
+  const texture=new THREE.CanvasTexture(canvas),sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,depthTest:false,transparent:true}));sprite.userData.root=group;sprite.position.y=y;sprite.scale.set(width,width/6,1);sprite.renderOrder=10;group.add(sprite)
+}
+
+function syncRoutes(){
+  if(!scene)return
+  if(routeGroup){scene.remove(routeGroup);disposeObject3D(routeGroup)}
+  routeGroup=new THREE.Group()
+  for(const route of props.paths){
+    const geometry=new THREE.BufferGeometry().setFromPoints(route.path.map(p=>new THREE.Vector3(p.x,.22,p.z)))
+    const line=new THREE.Line(geometry,new THREE.LineDashedMaterial({color:route.conflict?0xf07168:0x5aaddc,dashSize:3,gapSize:2,transparent:true,opacity:.38}));line.computeLineDistances();routeGroup.add(line)
+  }
+  scene.add(routeGroup)
+}
+
+function updateTrail(key,item){
+  const points=item.trail||[];let line=trails.get(key)
+  if(!line){const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(600*3),3));line=new THREE.Line(geometry,new THREE.LineBasicMaterial({color:0xffca64,transparent:true,opacity:.95}));line.frustumCulled=false;scene.add(line);trails.set(key,line)}
+  const values=line.geometry.attributes.position,n=Math.min(600,points.length)
+  for(let i=0;i<n;i++)values.setXYZ(i,points[i].x,.32,points[i].z)
+  values.needsUpdate=true;line.geometry.setDrawRange(0,n);line.material.color.setHex(item.loaded||item.trailKind==='loaded'?0xffca64:0x68c6f2);line.visible=n>1
+}
 
 function calcBounds() {
   const pts = [
     ...props.machines.map((m) => ({ x: Number(m.x), z: Number(m.z) })),
-    ...props.agvs.map((a) => ({ x: Number(a.x), z: Number(a.z) })),
-    ...props.staff.map((s) => ({ x: Number(s.x), z: Number(s.z) })),
   ]
   if (!pts.length) {
     return { minX: -60, maxX: 60, minZ: -60, maxZ: 60, centerX: 0, centerZ: 0, span: 120 }
@@ -93,7 +119,7 @@ function rebuildEnvironment() {
   if (envBuilt || !props.machines.length) return
 
   const b = calcBounds()
-  const pad = 48
+  const pad = 72
   const floorW = b.span + pad * 2
   const floorD = b.span + pad * 2
 
@@ -175,6 +201,7 @@ function upsertMachine(key, item) {
   let group = machineMeshes.get(key)
   if (!group) {
     group = createMachineGroup()
+    addLabel(group,`M${item.id} · ${item.name||'加工设备'}`,15,27)
     scene.add(group)
     machineMeshes.set(key, group)
   }
@@ -188,11 +215,14 @@ function upsertAgv(key, item) {
   let group = agvMeshes.get(key)
   if (!group) {
     group = createAgvGroup()
+    addLabel(group,`AGV ${item.id}`,8,13)
     scene.add(group)
     agvMeshes.set(key, group)
   }
   group.position.set(x, 0, z)
+  group.rotation.y=Number(item.heading)||0
   updateAgvGroup(group, item)
+  updateTrail(key,item)
 }
 
 function upsertStaff(key, item) {
@@ -201,10 +231,12 @@ function upsertStaff(key, item) {
   let group = staffMeshes.get(key)
   if (!group) {
     group = createStaffGroup()
+    addLabel(group,item.name||'操作员',10,12)
     scene.add(group)
     staffMeshes.set(key, group)
   }
   group.position.set(x, 0, z)
+  group.rotation.y=Number(item.heading)||0
   updateStaffGroup(group, item)
 }
 
@@ -220,6 +252,8 @@ function removeStale(map, keys) {
 
 function syncMeshes() {
   if (!scene) return
+  const nextLayout=JSON.stringify(props.machines.map(m=>[m.id,m.x,m.z]))
+  if(nextLayout!==layoutKey){clearEnvironment();cameraFramed=false;layoutKey=nextLayout}
 
   const machineKeys = new Set()
   for (const m of props.machines) {
@@ -236,6 +270,7 @@ function syncMeshes() {
     upsertAgv(key, a)
   }
   removeStale(agvMeshes, agvKeys)
+  removeStale(trails,agvKeys)
 
   const staffKeys = new Set()
   for (const s of props.staff) {
@@ -249,9 +284,7 @@ function syncMeshes() {
   if (!cameraFramed) frameCamera()
 }
 
-/**
- * 正前方俯视：相机落在 X 轴中线、-Z 侧，沿 +Z 直视车间中心，与平面图轴向一致且不偏转。
- */
+/** Face the machine worktables and loading aisle, rather than their closed backs. */
 function frameCamera() {
   if (!camera || !controls || !props.machines.length) return
   const b = calcBounds()
@@ -263,17 +296,18 @@ function frameCamera() {
 
   camera.fov = 38
   camera.updateProjectionMatrix()
-  camera.position.set(b.centerX, elev, b.minZ - back)
+  camera.position.set(b.centerX+span*.25, elev*.85, b.maxZ + back*.78)
   camera.lookAt(target)
   camera.up.set(0, 1, 0)
 
   controls.target.copy(target)
-  controls.enableRotate = false
+  controls.enableRotate = true
+  controls.minPolarAngle=.15;controls.maxPolarAngle=Math.PI/2.15
   controls.enablePan = true
   controls.update()
 
   if (sunLight) {
-    sunLight.position.set(b.centerX, elev + 60, b.minZ - back - 40)
+    sunLight.position.set(b.centerX, elev + 60, b.maxZ + back + 40)
     sunLight.target.position.copy(target)
     sunLight.target.updateMatrixWorld()
   }
@@ -300,11 +334,19 @@ function onPointerMove(event) {
 
 function animate() {
   animationId = requestAnimationFrame(animate)
-  const pulse = 0.45 + Math.sin(Date.now() * 0.005) * 0.25
+  const phase=props.motionSeconds
+  const pulse = 0.65 + Math.sin(phase * 4) * 0.25
   for (const group of machineMeshes.values()) {
     if (!group.userData.running) continue
     const led = group.getObjectByName('statusLed')
     if (led?.material) led.material.emissiveIntensity = pulse
+    const cutter=group.getObjectByName('cutter');if(cutter){cutter.rotation.y=phase*18;cutter.position.y=4.5+Math.sin(phase*3)*.45}
+    const spindle=group.getObjectByName('spindle');if(spindle)spindle.position.x=Math.sin(phase*1.5)*1.3
+    const table=group.getObjectByName('table');if(table)table.position.x=Math.sin(phase*1.5)*1.3
+    const piece=group.getObjectByName('workpiece');if(piece)piece.position.x=Math.sin(phase*1.5)*1.3
+  }
+  for(const group of staffMeshes.values()){
+    if(group.userData.working){const arm=group.getObjectByName('armR');if(arm)arm.rotation.x=-.65+Math.sin(phase*3)*.35}
   }
   controls?.update()
   renderer?.render(scene, camera)
@@ -335,7 +377,7 @@ function initScene() {
   controls.minDistance = spanFallback() * 0.5
   controls.maxDistance = spanFallback() * 2.0
 
-  const hemi = new THREE.HemisphereLight(0xddeeff, 0x2a3540, 0.65)
+  const hemi = new THREE.HemisphereLight(0xe5f2ff, 0x526477, 1.35)
   scene.add(hemi)
 
   sunLight = new THREE.DirectionalLight(0xfff5e6, 1.05)
@@ -350,7 +392,7 @@ function initScene() {
   scene.add(sunLight)
   scene.add(sunLight.target)
 
-  const fill = new THREE.DirectionalLight(0x90caf9, 0.28)
+  const fill = new THREE.DirectionalLight(0xbddfff, 0.65)
   fill.position.set(0, 120, 80)
   scene.add(fill)
 
@@ -369,6 +411,7 @@ function initScene() {
   resizeObserver.observe(el)
 
   syncMeshes()
+  syncRoutes()
   animate()
 }
 
@@ -391,6 +434,8 @@ function disposeScene() {
   disposeMap(machineMeshes)
   disposeMap(agvMeshes)
   disposeMap(staffMeshes)
+  disposeMap(trails)
+  if(routeGroup){scene?.remove(routeGroup);disposeObject3D(routeGroup);routeGroup=null}
   clearEnvironment()
   controls?.dispose()
   renderer?.dispose()
@@ -404,6 +449,7 @@ function disposeScene() {
   controls = null
   sunLight = null
   cameraFramed = false
+  layoutKey=''
   hoverText.value = ''
 }
 
@@ -412,6 +458,7 @@ onMounted(() => {
 })
 
 onUnmounted(disposeScene)
+watch(()=>props.paths,syncRoutes)
 
 watch(
   () => [props.machines, props.agvs, props.staff],

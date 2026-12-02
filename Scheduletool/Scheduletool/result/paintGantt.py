@@ -14,6 +14,8 @@ from Scheduletool import S3_groupDPtime
 from Scheduletool import S3_PLadjustment
 import io
 import base64
+from datetime import datetime, timedelta, timezone
+from matplotlib.ticker import FuncFormatter
 # 假设已加载相关数据和变量，此处需根据实际情况替换
 # 示例数据（需根据实际数据结构调整）
 global_vars = {
@@ -93,7 +95,7 @@ def conculate(i):
 
     GDTW, GSI, GPT, GPN = S3_groupDPtime.S3_groupDPtime(G, DBT, global_vars['produce'], global_vars['timespan'],
                                                         global_vars['X'], global_vars['takt'])
-    GST, GFT, GDT, stockoccupy = S3_PLadjustment.S3_PLadjustment(G, GPT, GPN, GSI, GDTW, global_vars['pallet'])
+    GST, GFT, GDT, stockoccupy = S3_PLadjustment.S3_PLadjustment(G, GPT, GPN, GSI, GDTW, global_vars['pallet'], global_vars.get('vehicle_available'))
     return G,DBT,GDTW, GSI, GPT, GPN,GST, GFT, GDT, stockoccupy
 def paintGantt(index):
     fig = None
@@ -181,6 +183,20 @@ def paintGantt(index):
         fig, ax = plt.subplots(figsize=(12, 6), dpi=300)  # 对应MATLAB的Position设置
         ax.set_xlim(0, x_limit)
         ax.set_xticks(np.arange(0, x_limit + 1, x_tick_step))
+        # Plot algorithm hours on the same saved calendar as the detailed plans.
+        try:
+            from metaforge.services.order_flow import current
+            program = current()
+            origin = datetime.fromisoformat(program['origin_at']) if program and program.get('origin_at') else None
+        except (ImportError, ValueError, RuntimeError):
+            origin = None
+        zone = timezone(timedelta(hours=8))
+        if origin is None:
+            origin = datetime.fromtimestamp(os.path.getmtime(EP_PATH), zone).replace(hour=8, minute=0, second=0, microsecond=0)
+        origin = origin.astimezone(zone)
+        from metaforge.services.business_time import hour_tick_label, hour_range_label
+        ax.xaxis.set_major_formatter(FuncFormatter(lambda value, position: hour_tick_label(value,origin)))
+        ax.set_xlabel('Beijing Time (UTC+08:00)')
         ax.set_yticks([])
         ax.grid(axis='x', linestyle='--', alpha=0.7)
 
@@ -267,7 +283,7 @@ def paintGantt(index):
                     alpha=0.5
                 )
                 ax.add_patch(triangle)
-                ax.text(t - 2.5, vy + 1, f'{t:.1f}', fontname=n_Font, fontsize=n_size)
+                ax.text(t - 2.5, vy + 1, hour_tick_label(t,origin), fontname=n_Font, fontsize=n_size)
             else:
                 # 处理模糊时间三角
                 a, m, b = gdt[0]
@@ -277,7 +293,7 @@ def paintGantt(index):
                     alpha=0.5
                 )
                 ax.add_patch(triangle)
-                ax.text(m - 2.5, vy + 1, f'({a:.1f},{m:.1f},{b:.1f})', fontname=n_Font, fontsize=n_size)
+                ax.text(m - 2.5, vy + 1, hour_range_label((a,m,b),origin), fontname=n_Font, fontsize=n_size)
 
             # --------------------- 绘制返回时间三角 ---------------------
             a_r, m_r, b_r = gdt[1]
@@ -287,7 +303,7 @@ def paintGantt(index):
                 alpha=0.5
             )
             ax.add_patch(triangle_r)
-            ax.text(m_r - 2.5, vy - 1, f'({a_r:.1f},{m_r:.1f},{b_r:.1f})', fontname=n_Font, fontsize=n_size)
+            ax.text(m_r - 2.5, vy - 1, hour_range_label((a_r,m_r,b_r),origin), fontname=n_Font, fontsize=n_size)
 
             # --------------------- 绘制零售商访问时间三角（模拟逻辑）---------------------
             early, ness, last = 30, 35, 40  # 模拟初始时间
@@ -315,7 +331,7 @@ def paintGantt(index):
                 )
                 ax.add_patch(rt_triangle)
                 # 时间数值标签（对应 R1/R2 的数值）做独立避让，减少互相覆盖
-                time_text = f'{early:.1f}/{ness:.1f}/{last:.1f}'
+                time_text = hour_range_label((early,ness,last),origin)
                 est_time_width = max(2.4, len(time_text) * 0.24)  # 估算文本占用宽度（数据坐标）
                 last_time_x = vehicle_last_time_x.get(vehicle_idx, -1e9)
                 time_label_x = ness if (ness - last_time_x >= est_time_width) else (last_time_x + est_time_width)
@@ -367,7 +383,7 @@ def paintGantt(index):
 
         # --------------------- 最终设置 ---------------------
         plt.title('Production-Distribution Fuzzy Gantt Chart', fontname=O_Font, fontsize=11)
-        plt.xlabel('Time', fontname=O_Font, fontsize=9)
+        plt.xlabel('Beijing Time (UTC+08:00)', fontname=O_Font, fontsize=9)
         plt.tight_layout()
 
         # 将图片转为Base64

@@ -1,0 +1,122 @@
+[
+  {
+    "step": "foundation configured",
+    "ok": true,
+    "detail": "unified"
+  },
+  {
+    "step": "order-flow ready",
+    "ok": true,
+    "detail": "units=10 orders=['1001', '1002']"
+  },
+  {
+    "step": "production_plan_ids",
+    "ok": true,
+    "detail": "['6b08fc159fcca510ff41fa8e']"
+  },
+  {
+    "step": "assembly_record_id",
+    "ok": true,
+    "detail": "49ffeeef572246e889811925a6c5c7ba"
+  },
+  {
+    "step": "delivery_record_id",
+    "ok": true,
+    "detail": "8ee685db8a8e4a26bcd444b6165558e9"
+  },
+  {
+    "step": "chain expand ch_df6ca",
+    "ok": true,
+    "detail": "work_orders=2 purchase_orders=10"
+  },
+  {
+    "step": "production plan exists",
+    "ok": true,
+    "detail": "id=6b08fc159fcca510ff41fa8e jobs=2"
+  },
+  {
+    "step": "assembly units match flow",
+    "ok": true,
+    "detail": "asm=10 flow=10 tasks=90"
+  },
+  {
+    "step": "delivery units match flow",
+    "ok": true,
+    "detail": "del=10 flow=10 tasks=4"
+  },
+  {
+    "step": "outsourced_parts populated",
+    "ok": true,
+    "detail": "count=11"
+  },
+  {
+    "step": "catalog mirrors outsourced_parts",
+    "ok": true,
+    "detail": "catalog=11 parts=11"
+  },
+  {
+    "step": "global_batches for OrderFlowBar",
+    "ok": true,
+    "detail": "n=1 production_end_h=28.7"
+  },
+  {
+    "step": "assembly payload has supply",
+    "ok": true,
+    "detail": "keys=['catalog', 'state']"
+  },
+  {
+    "step": "update qty 1001",
+    "ok": true,
+    "detail": "per_order=250 matched=1"
+  },
+  {
+    "step": "update qty 1002",
+    "ok": true,
+    "detail": "per_order=250 matched=1"
+  },
+  {
+    "step": "from_supply rebuild",
+    "ok": false,
+    "detail": "FoundationError: 当前组装批次须为1至100台；请明确拆批"
+  },
+  {
+    "step": "post status ready",
+    "ok": true,
+    "detail": "ready"
+  },
+  {
+    "step": "post total_units",
+    "ok": false,
+    "detail": "got=10 expected=500"
+  },
+  {
+    "step": "post assembly units",
+    "ok": false,
+    "detail": "asm=10 tasks=90 span=1360.0"
+  },
+  {
+    "step": "post delivery units",
+    "ok": false,
+    "detail": "del=10 tasks=4"
+  },
+  {
+    "step": "post production plan",
+    "ok": true,
+    "detail": "id=6b08fc159fcca510ff41fa8e jobs=2"
+  },
+  {
+    "step": "outsourced stock vs 500 demand (informational)",
+    "ok": false,
+    "detail": "shortages=11 sample=['circuit_board:88<500', 'compressor:102<500', 'copper_tube:55<500', 'door_gasket:95<500', 'foam_corner:20<500']"
+  },
+  {
+    "step": "purchase orders chain ch_df6ca",
+    "ok": true,
+    "detail": "total=10 blocked=0"
+  },
+  {
+    "step": "recalculate assembly",
+    "ok": false,
+    "detail": "units=10 rev=6"
+  }
+]

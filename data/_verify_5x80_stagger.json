@@ -1,0 +1,15 @@
+{
+  "status": "ready",
+  "total_units": 400,
+  "chains": 5,
+  "task_count": 3670,
+  "production_plans": 5,
+  "assembly_record_id": "2d655b0be6054015a922a88aa2403b1a",
+  "delivery_record_id": "c40ca108a804446495321381a9cfd783",
+  "assembly_units": 400,
+  "assembly_tasks": 3600,
+  "delivery_units": 400,
+  "delivery_tasks": 15,
+  "delivery_projection": 5,
+  "delivery_demand_sum": 400.0
+}

@@ -8,6 +8,9 @@ import pytest
 
 @pytest.fixture
 def factory(monkeypatch):
+    # Provider selection/tool schemas do not use a local tokenizer. Keep this
+    # unit test independent of Transformers scanning the whole Anaconda install.
+    monkeypatch.setitem(sys.modules, 'transformers', None)
     settings=SimpleNamespace(rag_conf={'chat_model_name':'legacy','embedding_model_name':'embedding-2'})
     monkeypatch.setitem(sys.modules,'utils.config_handler',settings)
     source=Path(__file__).resolve().parents[1]/'rag/langchain-agent/model/factory.py'

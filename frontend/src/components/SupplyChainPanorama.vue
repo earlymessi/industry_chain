@@ -141,6 +141,7 @@
 </template>
 
 <script setup>
+import {formatMinutes} from '../utils/businessTime'
 import { computed } from 'vue'
 
 const props = defineProps({
@@ -328,7 +329,7 @@ const layout = computed(() => {
       fill: '#fff7ed',
       stroke: '#fb923c',
       titleColor: '#c2410c',
-      sub: props.referenceEtptH != null ? `参考交期 ${Number(props.referenceEtptH).toFixed(1)}h` : '',
+      sub: props.referenceEtptH != null ? `参考交期 ${formatMinutes(props.referenceEtptH)}分钟` : '',
       highlight: props.hasReferencePlan,
     }],
   ]
@@ -410,7 +411,7 @@ const layout = computed(() => {
   const asmDefs = [
     ['asm-dash', '组装看板', '/home/assembly/dashboard'],
     ['asm-mat', '物料管理', '/home/assembly/materials'],
-    ['asm-gantt', '甘特排程', '/home/assembly/gantt'],
+    ['asm-params', '实验参数', '/home/assembly/materials'],
     ['asm-agent', '排程仿真', '/home/assembly/dynamic'],
     ['asm-chart', '数据统计', '/home/assembly/charts'],
   ]

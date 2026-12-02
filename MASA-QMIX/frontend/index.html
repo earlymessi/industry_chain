@@ -10,10 +10,10 @@
   <style>
     *{box-sizing:border-box;margin:0;padding:0}
     html,body,#app{height:100%;font-family:"PingFang SC","Microsoft YaHei",Arial,sans-serif;background:#f0f2f5;color:#303133}
-    
+
     .app-container{min-height:100vh;display:flex;flex-direction:column}
     .app-container.embed-mode{height:100vh;min-height:100vh;overflow:hidden}
-    
+
     /* Header - 与生产车间顶栏一致 */
     .header{height:55px;background:#fff;padding:0 20px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #dcdfe6;box-shadow:0 1px 4px rgba(0,21,41,0.08)}
     .header-left{display:flex;align-items:center;gap:12px}
@@ -22,11 +22,11 @@
     .header-right{display:flex;gap:18px;align-items:center;font-size:13px;color:#606266}
     .time-display{font-size:13px;color:#909399;display:flex;align-items:center;gap:6px}
     .user-avatar{width:28px;height:28px;border-radius:50%;background:#409eff;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600}
-    
+
     /* Main Content */
     .main-content{flex:1;display:flex;overflow:hidden}
     .embed-mode .main-content{height:calc(100vh - 0px)}
-    
+
     /* Sidebar - 与生产车间侧栏一致 */
     .sidebar{width:240px;background:#202d3d;color:#bfcbd9;border-right:none;padding:0;overflow-y:auto;display:flex;flex-direction:column}
     .embed-mode .sidebar{width:240px;background:#fff;border-right:1px solid #dcdfe6;color:#303133;padding:16px}
@@ -43,7 +43,7 @@
     .nav-item.active{background:#1890ff;color:#fff;border-left-color:#1890ff;font-weight:500}
     .nav-item.back-home{border-bottom:1px solid #34495e;margin-bottom:4px}
     .nav-item svg{width:16px;height:16px;flex-shrink:0}
-    
+
     /* Control Panel */
     .control-group{margin-bottom:14px}
     .control-label{font-size:12px;color:#909399;margin-bottom:6px}
@@ -52,10 +52,10 @@
     .control-input:focus{outline:none;border-color:#1890ff}
     .control-select{width:100%;padding:8px 12px;border:1px solid #dcdfe6;border-radius:4px;font-size:13px;background:#fff;color:#606266}
     .embed-mode .control-select,.embed-mode .control-input{background:#fff}
-    
+
     /* Main Area */
     .main-area{flex:1;padding:12px;overflow-y:auto;background:#f0f2f5}
-    
+
     /* Dashboard Cards */
     .stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin-bottom:20px}
     .stat-card{background:#fff;border-radius:4px;padding:16px;border:1px solid #ebeef5;box-shadow:none}
@@ -67,21 +67,21 @@
     .stat-card-trend{display:inline-flex;align-items:center;gap:2px;font-size:12px;padding:2px 6px;border-radius:4px}
     .stat-card-trend.up{color:#059669;background:#d1fae5}
     .stat-card-trend.down{color:#dc2626;background:#fee2e2}
-    
+
     /* Content Panels */
     .panel{background:#fff;border-radius:4px;border:1px solid #ebeef5;margin-bottom:12px;overflow:hidden;box-shadow:none}
     .panel-header{padding:14px 16px;border-bottom:1px solid #ebeef5;display:flex;justify-content:space-between;align-items:center;background:#fff}
     .panel-title{font-size:14px;font-weight:700;color:#303133;display:flex;align-items:center;gap:8px}
     .panel-body{padding:16px}
-    
+
     /* Grid Layout */
     .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
     .grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
-    
+
     /* Factory Visualization */
     .factory-container{position:relative;width:100%;height:320px;background:#fafbfc;border-radius:8px;overflow:hidden}
     .factory-svg{width:100%;height:100%}
-    
+
     /* AGV Status Cards */
     .agv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
     .agv-card{background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:12px;transition:all 0.2s}
@@ -101,7 +101,7 @@
     .agv-battery-fill{height:100%;border-radius:3px;transition:width 0.3s}
     .agv-progress{height:6px;background:#e5e7eb;border-radius:3px;overflow:hidden;margin-top:8px}
     .agv-progress-fill{height:100%;background:#2563eb;border-radius:3px;transition:width 0.3s}
-    
+
     /* Workstation Status */
     .workstation-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
     .workstation-card{background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:12px;text-align:center}
@@ -113,7 +113,7 @@
     .workstation-status.active{color:#059669}
     .workstation-status.busy{color:#d97706}
     .workstation-util{font-size:11px;color:#9ca3af;margin-top:4px}
-    
+
     /* Material Stock */
     .material-list{display:flex;flex-direction:column;gap:8px}
     .material-item{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid #f3f4f6}
@@ -126,22 +126,22 @@
     .material-value.high{color:#059669}
     .material-value.medium{color:#d97706}
     .material-value.low{color:#dc2626}
-    
+
     /* Charts */
     .chart-container{height:250px;position:relative}
-    
+
     /* Gantt Chart */
     .gantt-container{width:100%;overflow-x:auto}
     .gantt-svg-container{width:100%;min-height:400px}
     .gantt svg{width:100%;height:auto;display:block}
-    
+
     /* Table */
     .data-table{width:100%;border-collapse:collapse}
     .data-table th,.data-table td{padding:10px 12px;text-align:left;border-bottom:1px solid #e5e7eb;font-size:13px}
     .data-table th{background:#f9fafb;font-weight:600;color:#374151;font-size:12px;text-transform:uppercase}
     .data-table tr:hover{background:#f9fafb}
     .data-table .num{font-variant-numeric:tabular-nums;text-align:right}
-    
+
     /* Buttons */
     .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 16px;border-radius:4px;font-size:13px;font-weight:500;cursor:pointer;transition:all 0.2s;border:none}
     .btn-primary{background:#1890ff;color:#fff}
@@ -150,33 +150,33 @@
     .btn-secondary{background:#fff;color:#606266;border:1px solid #dcdfe6}
     .btn-secondary:hover{background:#f5f7fa}
     .btn-sm{padding:6px 12px;font-size:12px}
-    
+
     /* Status indicators */
     .status-dot{width:8px;height:8px;border-radius:50%;display:inline-block}
     .status-dot.online{background:#22c55e}
     .status-dot.offline{background:#ef4444}
     .status-dot.warning{background:#f59e0b}
-    
+
     /* Loading */
     .loading-overlay{position:absolute;inset:0;background:rgba(255,255,255,0.8);display:flex;align-items:center;justify-content:center;z-index:10}
     .loading-spinner{width:32px;height:32px;border:3px solid #e5e7eb;border-top-color:#2563eb;border-radius:50%;animation:spin 0.8s linear infinite}
     @keyframes spin{to{transform:rotate(360deg)}}
-    
+
     /* Empty state */
     .empty-state{padding:40px;text-align:center;color:#9ca3af}
     .empty-state svg{width:48px;height:48px;margin-bottom:12px;opacity:0.5}
-    
+
     /* Legend */
     .legend{display:flex;flex-wrap:wrap;gap:16px;padding:12px;background:#f9fafb;border-radius:6px}
     .legend-item{display:flex;align-items:center;gap:6px;font-size:12px;color:#6b7280}
     .legend-color{width:12px;height:12px;border-radius:3px}
-    
+
     /* Tab Navigation */
     .tab-nav{display:flex;gap:4px;border-bottom:1px solid #e5e7eb;margin-bottom:16px}
     .tab-btn{padding:10px 16px;border:none;background:none;cursor:pointer;font-size:14px;color:#6b7280;border-bottom:2px solid transparent;margin-bottom:-1px;transition:all 0.2s}
     .tab-btn:hover{color:#374151}
     .tab-btn.active{color:#1890ff;border-bottom-color:#1890ff;font-weight:500}
-    
+
     /* Responsive */
     @media (max-width:1024px){
       .sidebar{width:220px}
@@ -188,13 +188,13 @@
       .header{flex-direction:column;gap:12px}
       .stats-grid{grid-template-columns:repeat(2,1fr)}
     }
-    
+
     /* Alert */
     .alert{padding:10px 14px;border-radius:6px;font-size:13px;margin-bottom:12px}
     .alert-error{background:#fee2e2;color:#991b1b;border:1px solid #fecaca}
     .alert-success{background:#d1fae5;color:#065f46;border:1px solid #a7f3d0}
     .alert-warning{background:#fef3c7;color:#92400e;border:1px solid #fde68a}
-    
+
     /* Dynamic Visualization */
     .dynamic-controls{display:flex;gap:8px;align-items:center;padding:12px;background:#f9fafb;border-radius:8px}
     .dynamic-controls .btn{width:36px;height:36px;padding:0;display:flex;align-items:center;justify-content:center}
@@ -204,7 +204,7 @@
     .timeline-container{position:relative;height:8px;background:#e5e7eb;border-radius:4px;margin-top:12px;overflow:hidden}
     .timeline-slider{position:absolute;width:100%;height:100%;opacity:0;cursor:pointer;z-index:2}
     .timeline-progress{position:absolute;height:100%;background:#2563eb;border-radius:4px;transition:width 0.1s}
-    
+
     /* Process Flow */
     .process-flow-container{overflow-x:auto;padding:8px 0}
     .process-flow{display:flex;align-items:flex-start;gap:4px;min-width:max-content}
@@ -218,18 +218,18 @@
     .process-time{font-size:9px;opacity:0.8;margin-top:2px}
     .process-indicator{position:absolute;top:2px;right:2px}
     .stage-label{font-size:10px;color:#9ca3af;margin-top:6px}
-    
+
     /* Factory Dynamic */
     .factory-dynamic-container{width:100%;height:280px;background:#fafbfc;border-radius:8px;overflow:hidden}
     .factory-dynamic-svg{width:100%;height:100%}
     .workstation-group{transition:all 0.3s}
     .workstation-group rect.busy{filter:drop-shadow(0 0 4px rgba(5,150,105,0.5))}
     .job-animation{transition:all 0.5s}
-    
+
     /* Gantt Dynamic */
     .gantt-dynamic-container{width:100%;overflow-x:auto;min-height:200px}
     .gantt-dynamic-container svg{width:100%;height:auto;display:block}
-    
+
     /* Jobs Grid */
     .jobs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
     .job-card{background:#f9fafb;border:1px solid #e5e7eb;border-left:4px solid #3b82f6;border-radius:8px;padding:12px;transition:all 0.2s}
@@ -247,23 +247,23 @@
     .job-process{display:flex;align-items:center;gap:4px;font-size:12px;color:#6b7280}
     .job-process.completed{color:#059669}
     .job-process.waiting{color:#9ca3af}
-    
+
     /* Stats Inline */
     .stats-inline{display:flex;gap:8px}
     .stat-badge{padding:4px 8px;border-radius:4px;font-size:11px;font-weight:500}
     .stat-badge.completed{background:#d1fae5;color:#059669}
     .stat-badge.processing{background:#dbeafe;color:#2563eb}
     .stat-badge.waiting{background:#f3f4f6;color:#6b7280}
-    
+
     /* Supply Chain Visualization */
     .supply-chain-container{position:relative;width:100%;height:320px;background:#fafbfc;border-radius:8px;overflow:hidden}
     .supply-chain-svg{width:100%;height:100%}
     .supply-chain-svg text{user-select:none}
-    
+
     /* Process Dependency */
     .process-dependency-container{width:100%;overflow-x:auto}
     .process-dependency-svg{width:100%;height:150px}
-    
+
     /* Supplier Cards */
     .supplier-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
     .supplier-card{background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:12px;transition:all 0.2s}
@@ -285,7 +285,58 @@
     .readiness-table th{color:#909399;font-weight:600}
     .readiness-empty{font-size:12px;color:#909399;padding:8px 0}
     .supplier-item .value{font-weight:500;color:#111827}
+
+    .contract-caption{font-size:12px;color:#909399}.saved-result-note{display:flex;align-items:center;gap:10px;margin:0 16px 16px;font-size:13px;color:#409268}.saved-result-note span{margin-right:auto}.experiment-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:14px}.experiment-fields .control-group{margin:0}.experiment-actions{display:flex;align-items:center;gap:12px;padding:0 16px 16px}.experiment-actions span{font-size:12px;color:#909399}.experiment-error{margin:0 16px 16px}.board-kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:12px}.board-kpis .stat-card-title{margin-bottom:8px}.board-header-actions{display:flex;align-items:center;gap:12px}.execution-tag{font-size:12px;padding:3px 9px;border:1px solid #dce2eb;border-radius:4px;color:#7c8ba0}.execution-tag.running{color:#16a085;background:#edf9f5;border-color:#b9eadb}.board-control-grid{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap}.board-control-grid>label{display:grid;gap:7px;font-size:12px;color:#909399;flex:1;min-width:140px}.board-control-grid>label:first-child{flex:2;min-width:260px}.board-buttons{display:flex;gap:8px;padding-bottom:1px}.board-summary{display:flex;flex-wrap:wrap;margin-top:16px;background:#f7f9fc;border:1px solid #e5eaf2;font-size:12px;color:#8a96a6}.board-summary>span{padding:10px 12px;border-right:1px solid #e5eaf2}.board-summary b{color:#52627a;font-weight:500}.board-empty{padding:40px 12px;text-align:center;color:#909399;font-size:13px}.board-progress{margin-top:16px;height:8px;border-radius:6px;overflow:hidden;background:#edf1f7}.board-progress>div{height:100%;background:#409eff}.board-progress-label{font-size:12px;color:#8290a3;margin-top:6px;text-align:right}.board-section-label{font-size:12px;color:#909399;margin:14px 0 8px}.board-gantt svg{display:block;width:100%;min-width:900px}.board-gantt{overflow:auto;max-height:530px}.assembly-layout .factory-dynamic-container{height:300px}.board-summary+.alert{margin-top:12px}    .readiness-summary{font-size:13px;color:#667991}@media(max-width:850px){.board-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.board-control-grid>label:first-child{min-width:220px}}
+    .embed-mode .main-area:has(.materials-screen),.main-area:has(.materials-screen){overflow:hidden;display:flex;flex-direction:column;padding:8px;min-height:0}
+    .materials-screen{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;height:100%}
+    .embed-mode .materials-screen{height:100%}
+    .materials-split{flex:1;min-height:0;display:grid;grid-template-columns:minmax(320px,1fr) minmax(0,1.15fr);grid-template-rows:minmax(0,1fr);gap:8px;align-items:stretch}
+    .materials-left{display:flex;flex-direction:column;gap:8px;min-height:0;overflow:hidden}
+    .materials-left .panel{margin-bottom:0;display:flex;flex-direction:column;min-height:0}
+    .inbound-panel{flex:1.35;min-height:0}
+    .experiment-strip{flex:0 0 auto;max-height:46%;overflow:auto}
+    .materials-left .panel-header{padding:8px 10px}
+    .materials-left .panel-body{flex:1;min-height:0;overflow:auto;padding:0}
+    .inbound-dual{display:grid;grid-template-columns:1fr 1fr;min-height:0;height:100%}
+    .inbound-col{min-width:0;min-height:0;display:flex;flex-direction:column;border-right:1px solid #ebeef5}
+    .inbound-col:last-child{border-right:none}
+    .inbound-col-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-bottom:1px solid #f0f2f5;background:#fafbfc;flex-shrink:0}
+    .inbound-col-title{font-size:13px;font-weight:600;color:#303133}
+    .inbound-col-body{flex:1;min-height:0;overflow:auto}
+    .inbound-table{table-layout:fixed}
+    .inbound-table th,.inbound-table td{padding:6px 6px;font-size:12px}
+    .inbound-table .control-input{padding:3px 6px;font-size:12px;width:100%}
+    .inbound-table th:nth-child(1),.inbound-table td:nth-child(1){width:34%}
+    .inbound-table th:nth-child(2),.inbound-table td:nth-child(2){width:54px}
+    .inbound-table th:nth-child(3),.inbound-table td:nth-child(3){width:auto}
+    .inbound-table th:nth-child(4),.inbound-table td:nth-child(4){width:48px;text-align:right;padding-right:8px}
+    .inbound-table .btn-sm{padding:3px 6px;font-size:11px}
+    .inbound-actions{display:flex;align-items:center;gap:8px}
+    .experiment-strip .panel-header{padding:8px 10px}
+    .experiment-strip .panel-body{padding:8px 10px 10px}
+    .experiment-strip .experiment-fields{gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+    .experiment-strip .experiment-actions{padding:0 10px 10px;flex-wrap:wrap}
+    .experiment-strip .saved-result-note{margin:0 10px 10px}
+    .experiment-strip .experiment-error{margin:0 10px 10px}
+    .materials-right{min-height:0;height:100%;margin-bottom:0;display:flex;flex-direction:column;overflow:hidden}
+    .materials-right .panel-header{padding:8px 12px;flex-shrink:0}
+    .drawing-body{flex:1;min-height:0;display:flex;gap:0;background:#fafbfc}
+    .drawing-frame{flex:1;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:8px}
+    .drawing-frame img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;cursor:zoom-in}
+    .drawing-rail{width:108px;flex-shrink:0;display:flex;flex-direction:column;gap:8px;padding:8px;border-left:1px solid #ebeef5;background:#fff;min-height:0}
+    .drawing-add{width:100%;padding:8px 6px;font-size:12px;line-height:1.2;white-space:normal}
+    .drawing-thumbs{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-right:2px}
+    .drawing-thumb{border:1px solid #e5eaf2;border-radius:4px;background:#f7f9fc;padding:4px;cursor:pointer;text-align:center;width:100%}
+    .drawing-thumb:hover{border-color:#91caff}
+    .drawing-thumb.active{border-color:#1890ff;box-shadow:0 0 0 1px #1890ff inset;background:#e6f4ff}
+    .drawing-thumb img{display:block;width:100%;height:72px;object-fit:contain;background:#fff;border-radius:2px}
+    .drawing-thumb span{display:block;margin-top:4px;font-size:11px;color:#667991;line-height:1.25;max-height:2.5em;overflow:hidden}
+    .drawing-empty{color:#909399;font-size:12px}
+    .drawing-lightbox{position:fixed;inset:0;background:rgba(15,23,42,.72);display:flex;align-items:center;justify-content:center;z-index:40;padding:24px}
+    .drawing-lightbox img{max-width:100%;max-height:100%;object-fit:contain;background:#fff}
+    @media(max-width:900px){.materials-split{grid-template-columns:1fr}.inbound-dual{grid-template-columns:1fr}.materials-screen{height:auto}.main-area:has(.materials-screen){overflow:auto}.experiment-strip{max-height:none}}
   </style>
+<script src="/shared/business-time.js"></script>
 </head>
 <body>
 <div id="app">
@@ -305,11 +356,11 @@
         <div class="user-avatar">OP</div>
       </div>
     </header>
-    
+
     <!-- Main Content -->
     <div class="main-content">
       <!-- Sidebar -->
-      <aside class="sidebar">
+      <aside class="sidebar" v-if="!embedMode">
         <div class="brand" v-if="!embedMode">
           <div class="brand-line">产业链分布式资源</div>
           <div class="brand-line">适配与调度管控系统</div>
@@ -319,46 +370,6 @@
             <a class="nav-item back-home" href="/new-ui/home">返回产业链主控台</a>
           </div>
 
-          <div class="sidebar-section control-section">
-            <div class="sidebar-title">评估控制</div>
-          <div class="control-group">
-            <div class="control-label">场景模式</div>
-            <select class="control-select" v-model="form.scene_mode">
-              <option value="assembly">冰箱组装</option>
-              <option value="joint">联合场景</option>
-            </select>
-          </div>
-          <!-- AGV数量选择器，仅联合场景显示 -->
-          <div class="control-group" v-if="form.scene_mode === 'joint'">
-            <div class="control-label">AGV数量</div>
-            <select class="control-select" v-model.number="form.n_agvs">
-              <option :value="4">4</option>
-            </select>
-          </div>
-          <div class="control-group">
-            <div class="control-label">智能体数量</div>
-            <select class="control-select" v-model.number="form.n_agents" @change="onAgentsChange">
-              <option :value="6">6</option>
-              <option :value="8">8</option>
-              <option :value="10">10</option>
-            </select>
-          </div>
-          <div class="control-group">
-            <div class="control-label">模型编号</div>
-            <select class="control-select" v-model="form.model_num">
-              <option v-for="m in modelOptions" :key="m" :value="m">{{ m }}</option>
-            </select>
-          </div>
-          <div class="control-group">
-            <div class="control-label">评估轮数</div>
-            <input type="number" class="control-input" v-model.number="form.evaluate_epoch" min="1">
-          </div>
-          <button class="btn btn-primary" style="width:100%;margin-top:8px" @click="submit" :disabled="loading || !!result?.example_id">
-            {{ loading ? '评估中...' : '开始评估' }}
-          </button>
-          <div v-if="error" class="alert alert-error" style="margin-top:12px">{{ error }}</div>
-          </div>
-        
         <div class="sidebar-section nav-section" v-if="!embedMode">
           <div class="sidebar-title">功能导航</div>
           <div class="nav-item" :class="{active:activeTab==='dashboard'}" @click="activeTab='dashboard'">
@@ -369,191 +380,182 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
             物料管理
           </div>
-          <div class="nav-item" :class="{active:activeTab==='gantt'}" @click="activeTab='gantt'">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3h18v4H3zM3 9h18v4H3zM3 15h12v4H3z"/></svg>
-            甘特图
-          </div>
+
           <div class="nav-item" :class="{active:activeTab==='charts'}" @click="activeTab='charts'">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18 9l-5 5-4-4-3 3"/></svg>
             数据统计
           </div>
-          <div class="nav-item" :class="{active:activeTab==='dynamic'}" @click="activeTab='dynamic'; initDynamicView()">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-            动态演示
-          </div>
+
         </div>
         </div>
       </aside>
-      
+
       <!-- Main Area -->
       <main class="main-area">
-        <div class="readiness-banner" v-if="embedMode">
-          <h3>跨车间齐套 · 本批组装输入</h3>
-          <div v-if="readinessData" class="readiness-grid">
-            <div class="readiness-col">
-              <h4>自制件（生产车间 MES）</h4>
-              <table class="readiness-table">
-                <thead><tr><th>生产工件</th><th>组装物料</th><th>工位</th></tr></thead>
-                <tbody>
-                  <tr v-for="(p, idx) in readinessData.self_made_parts" :key="'rp-'+idx">
-                    <td>{{ p.job_name }}</td>
-                    <td>{{ p.mapped_part_name }}</td>
-                    <td>{{ p.mapped_workstation }}</td>
-                  </tr>
-                </tbody>
-              </table>
-              <div style="margin-top:8px;font-size:12px;color:#606266">
-                计划：{{ readinessData.plan_name }} · {{ readinessData.product_units }} 台 · 状态：{{ readinessData.status === 'planned' ? '已排计划（未执行）' : readinessData.status === 'ready' ? '待组装' : '已消费' }}
-              </div>
-            </div>
-            <div class="readiness-col">
-              <h4>外购/外协件（供应链）</h4>
-              <div class="readiness-empty" v-if="!purchasedPartsOverview.length">加载供应链物料…</div>
-              <table v-else class="readiness-table">
-                <thead><tr><th>物料</th><th>类型</th><th>供应商</th><th>目标工位</th><th>在途</th><th>状态</th></tr></thead>
-                <tbody>
-                  <tr v-for="p in purchasedPartsOverview" :key="'pp-'+p._key">
-                    <td>{{ p.name }}</td>
-                    <td>{{ p.category }}</td>
-                    <td>{{ p.transit_supplier || p.supplier }}</td>
-                    <td>{{ p.workstation }}</td>
-                    <td>{{ p.in_transit_qty || '—' }}</td>
-                    <td>{{ p.stock_status }}</td>
-                  </tr>
-                </tbody>
-              </table>
-              <div v-if="supplySummary" style="margin-top:8px;font-size:12px;color:#606266">
-                供应商 {{ supplySummary.total_suppliers || 0 }} 家 · 在途 {{ supplySummary.active_deliveries || 0 }} 批 · 缺料预警 {{ supplySummary.shortage_alerts || 0 }} 项
-              </div>
-            </div>
-          </div>
-          <div v-else class="readiness-empty">
-            暂无组装就绪批次。请先在<strong>生产车间</strong>完成计划 MES 整单执行，再返回此处评估。
-          </div>
-        </div>
         <!-- Dashboard Tab -->
-        <div v-if="activeTab==='dashboard'">
-          <!-- Stats Grid -->
-          <div class="stats-grid">
-            <div class="stat-card">
-              <div class="stat-card-header">
-                <span class="stat-card-title">今日产量</span>
-                <div class="stat-card-icon" style="background:#dbeafe">📦</div>
+        <div v-if="activeTab==='dashboard'" class="assembly-board">
+          <div class="stats-grid board-kpis">
+            <div class="stat-card"><div class="stat-card-title">计划数量</div><div class="stat-card-value">{{dynamicJobs.length}}</div><div class="stat-card-label">台</div></div>
+            <div class="stat-card"><div class="stat-card-title">已完成</div><div class="stat-card-value">{{completedJobCount}}</div><div class="stat-card-label">{{processingJobCount}} 台组装中</div></div>
+            <div class="stat-card"><div class="stat-card-title">工作工位</div><div class="stat-card-value">{{busyWorkstationCount}} / {{dynamicWorkstations.length}}</div><div class="stat-card-label">个</div></div>
+            <div class="stat-card"><div class="stat-card-title">计划历时</div><div class="stat-card-value">{{dynamicJobs.length ? dynamicMaxTime.toFixed(1) : '—'}}</div><div class="stat-card-label">分钟</div></div>
+          </div>
+          <div class="panel board-execution">
+            <div class="panel-header"><div class="panel-title">组装当前执行</div><div class="board-header-actions"><span class="execution-tag" :class="{running:dynamicPlaying}">{{boardStatus}}</span><button class="btn btn-secondary btn-sm" @click="loadSavedPlans" :disabled="plansLoading">刷新</button></div></div>
+            <div class="panel-body">
+              <div class="board-control-grid">
+                <label>已排程计划<select class="control-select" v-model="savedPlanId" @change="selectSavedPlan" :disabled="dynamicPlaying || plansLoading"><option value="" disabled>选择数据中心的计划</option><option v-for="p in savedPlans" :key="p.id" :value="p.id" :disabled="!p.task_count">{{p.name}} · {{new Date(p.created_at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'})}} · {{p.id.slice(-6)}}{{!p.task_count?'（无排程）':''}}</option></select></label>
+                <label v-if="episodeCount>1">排程轮次<select class="control-select" v-model.number="selectedEpisode" @change="loadDynamicGantt" :disabled="dynamicPlaying"><option v-for="n in episodeCount" :key="n" :value="n">第{{n}}轮</option></select></label>
+                <label>仿真倍速<select class="control-select" v-model.number="dynamicSpeed"><option :value="1">实时 ×1</option><option :value="10">慢放 ×10</option><option :value="60">默认 ×60</option><option :value="300">快进 ×300</option></select></label>
+                <div class="board-buttons"><button class="btn btn-primary btn-sm" v-if="!dynamicPlaying" @click="dynamicPlay" :disabled="!dynamicJobs.length || boardFinished">{{dynamicCurrentTime>0?'继续':'开始执行'}}</button><button class="btn btn-secondary btn-sm" v-else @click="dynamicPause">暂停</button><button class="btn btn-secondary btn-sm" @click="completeAssembly" :disabled="!dynamicJobs.length || boardFinished">立即完成</button><button class="btn btn-secondary btn-sm" @click="dynamicStop" :disabled="!dynamicJobs.length">重置</button></div>
               </div>
-              <div class="stat-card-value">{{ stats.todayOutput }}</div>
-              <div class="stat-card-label">台</div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-card-header">
-                <span class="stat-card-title">平均Makespan</span>
-                <div class="stat-card-icon" style="background:#fef3c7">⏱️</div>
-              </div>
-              <div class="stat-card-value">{{ stats.avgMakespan }}</div>
-              <div class="stat-card-label">时间单位</div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-card-header">
-                <span class="stat-card-title">AGV利用率</span>
-                <div class="stat-card-icon" style="background:#d1fae5">🚚</div>
-              </div>
-              <div class="stat-card-value">{{ stats.agvUtilization }}%</div>
-              <div class="stat-card-label">活跃AGV: {{ stats.activeAgv }}/{{ stats.totalAgv }}</div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-card-header">
-                <span class="stat-card-title">物料充足率</span>
-                <div class="stat-card-icon" style="background:#ede9fe">📊</div>
-              </div>
-              <div class="stat-card-value">{{ stats.materialRate }}%</div>
-              <div class="stat-card-label">库存状态良好</div>
+              <div v-if="result" class="board-summary"><span>计划 <b>{{result.example_name || '当前排程'}}</b></span><span>算法 <b>{{result.algorithm || 'QMIX'}}</b></span><span>仿真时刻 <b>{{dynamicTime(dynamicCurrentTime)}}</b></span><span>已模拟 {{dynamicCurrentTime.toFixed(1)}} / {{dynamicMaxTime.toFixed(1)}} 分钟</span></div>
+              <div v-if="error" class="alert alert-error">{{error}}</div>
+              <div v-if="!dynamicJobs.length" class="board-empty">请选择已保存的排程计划，再开始模拟执行。齐套输入在“物料管理”查看。</div>
+              <template v-else>
+                <div class="board-progress"><div :style="{width:dynamicProgress+'%'}"></div></div><div class="board-progress-label">执行进度 {{dynamicProgress.toFixed(1)}}%</div>
+                <div class="board-section-label">执行甘特（与产线同步）</div>
+                <div class="board-gantt" :data-sim-time="dynamicCurrentTime" v-html="dynamicGanttSvg"></div>
+              </template>
             </div>
           </div>
-          
-          <!-- Quick Overview -->
-          <div class="grid-2">
+          <div class="assembly-layout">
             <div class="panel">
               <div class="panel-header">
-                <div class="panel-title">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
-                  产线状态
-                </div>
+                <div class="panel-title">组装产线状态</div>
+                <span style="font-size:12px;color:#6b7280">{{ dynamicTime(dynamicCurrentTime) }}</span>
               </div>
               <div class="panel-body">
-                <div class="workstation-grid">
-                  <div v-for="ws in workstations" :key="ws.id" class="workstation-card" :class="ws.status">
-                    <div class="workstation-name">{{ ws.name }}</div>
-                    <div class="workstation-status" :class="ws.status">{{ ws.statusText }}</div>
-                    <div class="workstation-util">利用率 {{ ws.utilization }}%</div>
+                <div class="factory-dynamic-container">
+                  <svg class="factory-dynamic-svg" viewBox="-10 -10 420 130" preserveAspectRatio="xMidYMid meet">
+                    <!-- Grid Background -->
+                    <defs>
+                      <pattern id="dynamicGrid" width="20" height="20" patternUnits="userSpaceOnUse">
+                        <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#e5e7eb" stroke-width="0.5"/>
+                      </pattern>
+                      <pattern id="workstationPattern" width="36" height="30" patternUnits="userSpaceOnUse">
+                        <rect width="36" height="30" fill="transparent"/>
+                      </pattern>
+                    </defs>
+                    <rect width="100%" height="100%" fill="url(#dynamicGrid)"/>
+
+                    <!-- Warehouse -->
+                    <g class="warehouse">
+                      <rect x="-12" y="-12" width="24" height="24" fill="#6366f1" rx="4"/>
+                      <text x="0" y="4" font-size="9" fill="#fff" text-anchor="middle" font-weight="bold">仓</text>
+                    </g>
+
+                    <!-- Workstations Row 1 (0-8) -->
+                    <g v-for="ws in dynamicWorkstations.slice(0, 9)" :key="'ws1-'+ws.id"
+                       :transform="'translate(' + ws.position[0] + ',' + ws.position[1] + ')'"
+                       class="workstation-group">
+                      <rect x="-16" y="-12" width="32" height="24"
+                            :fill="ws.color" rx="4"
+                            :class="{busy: ws.status === 'busy', idle: ws.status === 'idle'}"
+                            :stroke="ws.status === 'busy' ? '#059669' : '#d1d5db'"
+                            stroke-width="2"/>
+                      <text x="0" y="-2" font-size="9" fill="#fff" text-anchor="middle" font-weight="bold">W{{ ws.id }}</text>
+                      <text x="0" y="8" font-size="7" fill="#fff" text-anchor="middle" opacity="0.8">{{ ws.process_name.substring(0, 3) }}</text>
+                      <!-- Job indicator -->
+                      <circle v-if="ws.current_job_id !== null" :cx="0" cy="20" r="5" :fill="getJobColor(ws.current_job_id)"/>
+                      <text v-if="ws.current_job_id !== null" y="23" font-size="7" fill="#fff" text-anchor="middle" font-weight="bold">{{ ws.current_job_id + 1 }}</text>
+                      <!-- Remaining time -->
+                      <text v-if="ws.remaining_time > 0" x="0" y="-16" font-size="8" fill="#059669" text-anchor="middle">{{ ws.remaining_time.toFixed(1) }}分</text>
+                    </g>
+
+                    <!-- Workstations Row 2 (9-17) -->
+                    <g v-for="ws in dynamicWorkstations.slice(9, 18)" :key="'ws2-'+ws.id"
+                       :transform="'translate(' + ws.position[0] + ',' + ws.position[1] + ')'"
+                       class="workstation-group">
+                      <rect x="-16" y="-12" width="32" height="24"
+                            :fill="ws.color" rx="4"
+                            :class="{busy: ws.status === 'busy', idle: ws.status === 'idle'}"
+                            :stroke="ws.status === 'busy' ? '#059669' : '#d1d5db'"
+                            stroke-width="2"/>
+                      <text x="0" y="-2" font-size="9" fill="#fff" text-anchor="middle" font-weight="bold">W{{ ws.id }}</text>
+                      <text x="0" y="8" font-size="7" fill="#fff" text-anchor="middle" opacity="0.8">{{ ws.process_name.substring(0, 3) }}</text>
+                      <!-- Job indicator -->
+                      <circle v-if="ws.current_job_id !== null" :cx="0" cy="20" r="5" :fill="getJobColor(ws.current_job_id)"/>
+                      <text v-if="ws.current_job_id !== null" y="23" font-size="7" fill="#fff" text-anchor="middle" font-weight="bold">{{ ws.current_job_id + 1 }}</text>
+                      <!-- Remaining time -->
+                      <text v-if="ws.remaining_time > 0" x="0" y="-16" font-size="8" fill="#059669" text-anchor="middle">{{ ws.remaining_time.toFixed(1) }}分</text>
+                    </g>
+
+                    <!-- Refrigerator Jobs Animation -->
+                    <g v-for="job in dynamicJobs" :key="'job-'+job.id"
+                       :transform="'translate(' + job.position[0] + ',' + job.position[1] + ')'"
+                       class="job-animation"
+                       v-show="job.status !== 'completed'">
+                      <rect x="-10" y="-8" width="20" height="16" :fill="getJobColor(job.id)" rx="3" opacity="0.9"/>
+                      <text y="3" font-size="9" fill="#fff" text-anchor="middle" font-weight="bold">{{ job.id + 1 }}</text>
+                      <text y="20" font-size="7" fill="#6b7280" text-anchor="middle">{{ job.current_process !== null ? 'P' + job.current_process : '等待' }}</text>
+                    </g>
+
+                    <!-- Animation Trail -->
+                    <circle v-for="(trail, idx) in jobTrails" :key="'trail-'+idx"
+                            :cx="trail.x" :cy="trail.y" r="2"
+                            :fill="getJobColor(trail.jobId)" opacity="0.3"/>
+                  </svg>
+                </div>
+
+                <!-- Legend -->
+                <div class="legend" style="margin-top:12px">
+                  <div class="legend-item" v-for="(proc, pid) in processDefinitions" :key="'leg-'+pid">
+                    <div class="legend-color" :style="{backgroundColor: proc.color}"></div>
+                    <span>{{ proc.name }}</span>
                   </div>
                 </div>
               </div>
             </div>
-            
-            <div class="panel">
-              <div class="panel-header">
-                <div class="panel-title">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
-                  AGV状态概览
-                </div>
-              </div>
-              <div class="panel-body">
-                <div class="agv-grid">
-                  <div v-for="agv in agvStates.slice(0,4)" :key="agv.id" class="agv-card">
-                    <div class="agv-header">
-                      <span class="agv-name">{{ agv.name }}</span>
-                      <span class="agv-badge" :class="agv.status_name.toLowerCase()">{{ agv.status_name }}</span>
-                    </div>
-                    <div class="agv-info">
-                      <div class="agv-info-item">
-                        <span class="agv-info-label">电量</span>
-                        <span>{{ agv.battery_level.toFixed(0) }}%</span>
-                      </div>
-                      <div class="agv-info-item">
-                        <span class="agv-info-label">载重</span>
-                        <span>{{ agv.current_load }}/{{ agv.max_capacity }}kg</span>
-                      </div>
-                    </div>
-                    <div class="agv-battery">
-                      <div class="agv-battery-fill" :style="{width:agv.battery_level+'%',background:agv.battery_level>50?'#22c55e':agv.battery_level>20?'#f59e0b':'#ef4444'}"></div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+
           </div>
-          
-          <!-- Recent Evaluation Results -->
-          <div class="panel" v-if="result">
+          <!-- Jobs Status -->
+          <div class="panel">
             <div class="panel-header">
-              <div class="panel-title">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-                最近评估结果
+              <div class="panel-title">冰箱作业状态 ({{ dynamicJobs.length }}台)</div>
+              <div class="stats-inline">
+                <span class="stat-badge completed">{{ completedJobCount }} 已完成</span>
+                <span class="stat-badge processing">{{ processingJobCount }} 加工中</span>
+                <span class="stat-badge waiting">{{ waitingJobCount }} 等待</span>
               </div>
-              <div style="font-size:12px;color:#6b7280"><template v-if="result.example_name">{{ result.example_name }} · {{ result.algorithm }}{{ result.is_qmix ? '' : '（非QMIX）' }}</template><template v-else>智能体: {{ result.n_agents }} | 模型: {{ result.model_num }} | 轮数: {{ result.evaluate_epoch }}</template></div>
             </div>
             <div class="panel-body">
-              <div class="stats-grid">
-                <div class="stat-card">
-                  <div class="stat-card-value">{{ fmt(result.avg_reward) }}</div>
-                  <div class="stat-card-label">平均奖励</div>
-                </div>
-                <div class="stat-card">
-                  <div class="stat-card-value">{{ result.win_rate ? (result.win_rate * 100).toFixed(1) + '%' : '-' }}</div>
-                  <div class="stat-card-label">胜率</div>
-                </div>
-                <div class="stat-card">
-                  <div class="stat-card-value">{{ episodeCount }}</div>
-                  <div class="stat-card-label">Episode数</div>
-                </div>
-                <div class="stat-card">
-                  <div class="stat-card-value">{{ stats.avgMakespan }}</div>
-                  <div class="stat-card-label">平均Makespan</div>
+              <div class="jobs-grid">
+                <div v-for="job in dynamicJobs" :key="'job-st-'+job.id"
+                     class="job-card"
+                     :class="job.status"
+                     :style="{borderLeftColor: getJobColor(job.id)}">
+                  <div class="job-header">
+                    <span class="job-name">{{ job.name }}</span>
+                    <span class="job-status-badge" :style="{backgroundColor: getStatusColor(job.status)}">
+                      {{ getStatusText(job.status) }}
+                    </span>
+                  </div>
+                  <div class="job-progress">
+                    <div class="progress-bar">
+                      <div class="progress-fill" :style="{width: (job.completion_rate * 100) + '%', backgroundColor: getJobColor(job.id)}"></div>
+                    </div>
+                    <span class="progress-text">{{ job.completed_count }}/{{ job.total_processes }}</span>
+                  </div>
+                  <div class="job-process" v-if="job.current_process !== null">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    正在: {{ getProcessName(job.current_process) }}
+                  </div>
+                  <div class="job-process completed" v-else-if="job.status === 'completed'">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
+                    全部完成
+                  </div>
+                  <div class="job-process waiting" v-else>
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+                    等待中
+                  </div>
                 </div>
               </div>
             </div>
           </div>
+
         </div>
-        
+
         <!-- AGV Tab -->
         <div v-if="activeTab==='agv'">
           <div class="stats-grid">
@@ -590,7 +592,7 @@
               <div class="stat-card-label">设备利用率</div>
             </div>
           </div>
-          
+
           <div class="panel">
             <div class="panel-header">
               <div class="panel-title">AGV车队状态</div>
@@ -628,7 +630,7 @@
               </div>
             </div>
           </div>
-          
+
           <!-- AGV Task List -->
           <div class="panel">
             <div class="panel-header">
@@ -670,166 +672,133 @@
             </div>
           </div>
         </div>
-        
+
         <!-- Materials Tab -->
-        <div v-if="activeTab==='materials'">
-          <div class="stats-grid">
-            <div class="stat-card">
-              <div class="stat-card-header">
-                <span class="stat-card-title">齐套物料种类</span>
-                <div class="stat-card-icon" style="background:#dbeafe">📦</div>
-              </div>
-              <div class="stat-card-value">{{ displayMaterialStats.types }}</div>
-              <div class="stat-card-label">自制 {{ displayMaterialStats.selfMadeCount }} + 外购 {{ displayMaterialStats.purchasedCount }}</div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-card-header">
-                <span class="stat-card-title">外购库存充足率</span>
-                <div class="stat-card-icon" style="background:#d1fae5">✓</div>
-              </div>
-              <div class="stat-card-value">{{ displayMaterialStats.sufficientRate }}%</div>
-              <div class="stat-card-label">供应链状态</div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-card-header">
-                <span class="stat-card-title">缺料/紧张</span>
-                <div class="stat-card-icon" style="background:#fee2e2">⚠️</div>
-              </div>
-              <div class="stat-card-value">{{ displayMaterialStats.lowStock }}</div>
-              <div class="stat-card-label">外购/外协件</div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-card-header">
-                <span class="stat-card-title">在途配送</span>
-                <div class="stat-card-icon" style="background:#fef3c7">🚚</div>
-              </div>
-              <div class="stat-card-value">{{ displayMaterialStats.todayDelivery }}</div>
-              <div class="stat-card-label">批</div>
-            </div>
-          </div>
-
-          <div v-if="selfMadePartsOverview.length || purchasedPartsOverview.length">
-            <div class="panel">
-              <div class="panel-header">
-                <div class="panel-title">自制件（生产车间 MES 完工）</div>
-              </div>
-              <div class="panel-body" style="padding:0">
-                <table class="data-table">
-                  <thead>
-                    <tr><th>生产工件</th><th>组装物料</th><th>工位</th><th>来源</th></tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="(row, idx) in selfMadePartsOverview" :key="'sm-'+idx">
-                      <td>{{ row.job_name }}</td>
-                      <td>{{ row.mapped_part_name }}</td>
-                      <td>{{ row.workstation }}</td>
-                      <td>{{ row.source }}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            <div class="panel">
-              <div class="panel-header">
-                <div class="panel-title">外购/外协件（供应链）</div>
-              </div>
-              <div class="panel-body" style="padding:0">
-                <table class="data-table">
-                  <thead>
-                    <tr><th>物料</th><th>类型</th><th>供应商</th><th>目标工位</th><th>在途数量</th><th>库存状态</th></tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="p in purchasedPartsOverview" :key="'po-'+p._key">
-                      <td>{{ p.name }}</td>
-                      <td>{{ p.category }}</td>
-                      <td>{{ p.transit_supplier || p.supplier }}</td>
-                      <td>{{ p.workstation }}</td>
-                      <td class="num">{{ p.in_transit_qty || '—' }}</td>
-                      <td>{{ p.stock_status }}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-
-          <template v-else>
-            <div class="panel">
-              <div class="panel-header">
-                <div class="panel-title">物料库存</div>
-              </div>
-              <div class="panel-body">
-                <div class="material-list">
-                  <div v-for="mat in materials" :key="mat.id" class="material-item">
-                    <span class="material-name">{{ mat.name }}</span>
-                    <div class="material-stock">
-                      <div class="material-bar">
-                        <div class="material-bar-fill" :style="{width:mat.percent+'%',background:mat.percent>60?'#22c55e':mat.percent>30?'#f59e0b':'#ef4444'}"></div>
+        <div v-if="activeTab==='materials'" class="materials-screen">
+          <div class="materials-split">
+            <div class="materials-left">
+              <div class="panel inbound-panel">
+                <div class="panel-header">
+                  <div class="panel-title">来料组成</div>
+                  <span class="contract-caption">自制件 / 外协件 · 可增删改</span>
+                </div>
+                <div class="panel-body" style="padding:0;overflow:hidden">
+                  <div class="inbound-dual">
+                    <div class="inbound-col">
+                      <div class="inbound-col-head">
+                        <div class="inbound-col-title">自制件</div>
+                        <button class="btn btn-secondary btn-sm" type="button" @click="addInbound('self')">增加</button>
                       </div>
-                      <span class="material-value" :class="mat.percent>60?'high':mat.percent>30?'medium':'low'">{{ mat.quantity }}/{{ mat.capacity }}</span>
+                      <div class="inbound-col-body">
+                        <table class="data-table inbound-table">
+                          <thead><tr><th>标识</th><th>数量</th><th>来源</th><th></th></tr></thead>
+                          <tbody>
+                            <tr v-for="row in inboundSelfMade" :key="'sm-'+row.key">
+                              <td><input class="control-input" v-model.trim="row.code" maxlength="80" /></td>
+                              <td><input class="control-input" type="number" min="1" v-model.number="row.quantity" /></td>
+                              <td><input class="control-input" v-model.trim="row.source" maxlength="80" /></td>
+                              <td><button class="btn btn-secondary btn-sm" type="button" @click="removeInbound('self', row.key)">删</button></td>
+                            </tr>
+                            <tr v-if="!inboundSelfMade.length"><td colspan="4" class="drawing-empty" style="padding:14px;text-align:center">可增加自制件</td></tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                    <div class="inbound-col">
+                      <div class="inbound-col-head">
+                        <div class="inbound-col-title">外协件</div>
+                        <button class="btn btn-secondary btn-sm" type="button" @click="addInbound('buy')">增加</button>
+                      </div>
+                      <div class="inbound-col-body">
+                        <table class="data-table inbound-table">
+                          <thead><tr><th>标识</th><th>数量</th><th>来源</th><th></th></tr></thead>
+                          <tbody>
+                            <tr v-for="row in inboundPurchased" :key="'po-'+row.key">
+                              <td><input class="control-input" v-model.trim="row.code" maxlength="80" /></td>
+                              <td><input class="control-input" type="number" min="1" v-model.number="row.quantity" /></td>
+                              <td><input class="control-input" v-model.trim="row.source" maxlength="80" /></td>
+                              <td><button class="btn btn-secondary btn-sm" type="button" @click="removeInbound('buy', row.key)">删</button></td>
+                            </tr>
+                            <tr v-if="!inboundPurchased.length"><td colspan="4" class="drawing-empty" style="padding:14px;text-align:center">可增加外协件</td></tr>
+                          </tbody>
+                        </table>
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
-            </div>
-
-            <div class="panel">
-              <div class="panel-header">
-                <div class="panel-title">物料配送记录</div>
-              </div>
-              <div class="panel-body" style="padding:0">
-                <table class="data-table">
-                  <thead>
-                    <tr>
-                      <th>时间</th>
-                      <th>物料类型</th>
-                      <th>数量</th>
-                      <th>目的地</th>
-                      <th>AGV</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="record in deliveryRecords" :key="record.id">
-                      <td>{{ record.time }}</td>
-                      <td>{{ record.material }}</td>
-                      <td class="num">{{ record.quantity }}</td>
-                      <td>{{ record.destination }}</td>
-                      <td>{{ record.agv }}</td>
-                    </tr>
-                    <tr v-if="deliveryRecords.length === 0">
-                      <td colspan="5" style="text-align:center;color:#9ca3af;padding:30px">暂无配送记录</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </template>
-        </div>
-        
-        <!-- Gantt Tab -->
-        <div v-if="activeTab==='gantt'">
-          <div class="panel">
-            <div class="panel-header">
-              <div class="panel-title">甘特图</div>
-              <div style="display:flex;gap:8px;align-items:center">
-                <select class="control-select" style="width:120px" v-model.number="selectedEpisode" @change="loadGantt">
-                  <option v-for="i in episodeCount" :key="i" :value="i">Episode {{ i }}</option>
-                </select>
-                <button class="btn btn-secondary btn-sm" @click="downloadSvg">导出SVG</button>
-                <button class="btn btn-secondary btn-sm" @click="downloadPdf">导出PDF</button>
+              <div v-if="!orderBound" class="panel experiment-panel experiment-strip">
+                <div class="panel-header"><div class="panel-title">组装排程参数</div><span class="contract-caption">{{ scheduleAlgoHint }} · 来料写入方案</span></div>
+                <div class="panel-body experiment-fields">
+                  <div class="control-group"><div class="control-label">计划名称</div><input class="control-input" v-model.trim="planName" maxlength="120" placeholder="填写计划名称" /></div>
+                  <div class="control-group">
+                    <div class="control-label">场景模式</div>
+                    <select class="control-select" v-model="form.scene_mode">
+                      <option value="assembly">冰箱组装（QMIX / 规则回退）</option>
+                      <option value="joint">联合场景（仅统计）</option>
+                    </select>
+                  </div>
+                  <div class="control-group" v-if="form.scene_mode === 'joint'">
+                    <div class="control-label">AGV数量</div>
+                    <select class="control-select" v-model.number="form.n_agvs"><option :value="4">4</option></select>
+                  </div>
+                  <div class="control-group">
+                    <div class="control-label">单批产品数量</div>
+                    <input type="number" class="control-input" v-model.number="form.n_agents" min="1" max="1000" step="1" @change="onAgentsChange" />
+                  </div>
+                  <div class="control-group" v-if="qmixCapable">
+                    <div class="control-label">模型编号</div>
+                    <select class="control-select" v-model="form.model_num"><option v-for="m in modelOptions" :key="m" :value="m">{{ m }}</option></select>
+                  </div>
+                  <div class="control-group" v-else>
+                    <div class="control-label">排程算法</div>
+                    <input class="control-input" value="规则排程（超出QMIX规模自动回退）" disabled />
+                  </div>
+                  <div class="control-group" v-if="qmixCapable">
+                    <div class="control-label">评估轮数</div>
+                    <input type="number" class="control-input" v-model.number="form.evaluate_epoch" min="1">
+                  </div>
+                </div>
+                <div class="experiment-actions">
+                  <button class="btn btn-primary btn-sm" @click="submit" :disabled="loading">{{ loading ? '计算并保存中...' : '计算并保存' }}</button>
+                  <span>写入数据中心为一条组装方案</span>
+                </div>
+                <div v-if="savedResultId" class="saved-result-note"><span>{{savedResultNote}}</span><button class="btn btn-secondary btn-sm" @click="openDataCenter">数据中心</button><button v-if="resultHasSchedule" class="btn btn-primary btn-sm" @click="openSavedDashboard">加载看板</button></div>
+                <div v-if="error" class="alert alert-error experiment-error">{{ error }}</div>
               </div>
             </div>
-            <div class="panel-body">
-              <div class="gantt-container">
-                <div v-html="ganttSvg" class="gantt-svg-container"></div>
+            <div class="panel materials-right">
+              <div class="panel-header"><div class="panel-title">组装图纸</div><span class="contract-caption">{{ drawingName || '项目图纸文件夹' }} · 主图点击放大</span></div>
+              <div class="drawing-body">
+                <div class="drawing-frame">
+                  <img v-if="drawingSrc" :src="drawingSrc" :alt="drawingName" @click="drawingOpen=true" />
+                  <div v-else class="drawing-empty">未找到 PNG 图纸</div>
+                </div>
+                <aside class="drawing-rail">
+                  <button class="btn btn-secondary btn-sm drawing-add" type="button" :disabled="drawingUploading" @click="triggerAddDrawing">{{ drawingUploading ? '上传中…' : '添加图纸' }}</button>
+                  <input ref="drawingFileInput" type="file" accept="image/png,.png" style="display:none" @change="onDrawingFileSelected" />
+                  <div class="drawing-thumbs">
+                    <button
+                      v-for="name in drawingFiles"
+                      :key="name"
+                      type="button"
+                      class="drawing-thumb"
+                      :class="{active: name===drawingName}"
+                      :title="name"
+                      @click="selectDrawing(name)"
+                    >
+                      <img :src="drawingUrl(name)" :alt="name" />
+                      <span>{{ drawingLabel(name) }}</span>
+                    </button>
+                    <div v-if="!drawingFiles.length" class="drawing-empty" style="padding:12px 4px;text-align:center">暂无图纸</div>
+                  </div>
+                </aside>
               </div>
-              <div v-if="ganttLegend" v-html="ganttLegend" style="margin-top:16px"></div>
-              <div v-if="ganttError" class="alert alert-warning">{{ ganttError }}</div>
             </div>
           </div>
+          <div v-if="drawingOpen" class="drawing-lightbox" @click="drawingOpen=false"><img :src="drawingSrc" :alt="drawingName" @click.stop /></div>
         </div>
-        
+
         <!-- Charts Tab -->
         <div v-if="activeTab==='charts'">
           <div class="grid-2">
@@ -843,7 +812,7 @@
                 </div>
               </div>
             </div>
-            
+
             <div class="panel">
               <div class="panel-header">
                 <div class="panel-title">奖励曲线</div>
@@ -855,7 +824,7 @@
               </div>
             </div>
           </div>
-          
+
           <!-- Data Table -->
           <div class="panel">
             <div class="panel-header">
@@ -867,7 +836,7 @@
                 <thead>
                   <tr>
                     <th>Episode</th>
-                    <th>Makespan</th>
+                    <th>排程历时（分钟）</th>
                     <th>奖励</th>
                     <th>状态</th>
                   </tr>
@@ -884,287 +853,7 @@
             </div>
           </div>
         </div>
-        
-        <!-- Dynamic Visualization Tab -->
-        <div v-if="activeTab==='dynamic'">
-          <!-- Dynamic Controls -->
-          <div class="panel">
-            <div class="panel-header">
-              <div class="panel-title">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                动态演示控制
-              </div>
-              <div style="display:flex;gap:8px;align-items:center">
-                <button class="btn btn-secondary btn-sm" @click="initDemoData" :disabled="dynamicLoading">
-                  {{ dynamicLoading ? '加载中...' : '加载演示数据' }}
-                </button>
-                <select class="control-select" style="width:100px" v-model.number="selectedEpisode" @change="loadDynamicGantt">
-                  <option v-for="i in episodeCount" :key="i" :value="i">Episode {{ i }}</option>
-                </select>
-              </div>
-            </div>
-            <div class="panel-body">
-              <!-- Playback Controls -->
-              <div class="dynamic-controls">
-                <button class="btn btn-secondary btn-sm" @click="dynamicStop" title="停止">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12"/></svg>
-                </button>
-                <button class="btn btn-secondary btn-sm" @click="dynamicStepBack" title="后退">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 19 2 12 11 5 11 19"/><polygon points="22 19 13 12 22 5 22 19"/></svg>
-                </button>
-                <button v-if="!dynamicPlaying" class="btn btn-primary btn-sm" @click="dynamicPlay" title="播放">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                </button>
-                <button v-else class="btn btn-primary btn-sm" @click="dynamicPause" title="暂停">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
-                </button>
-                <button class="btn btn-secondary btn-sm" @click="dynamicStepForward" title="前进">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 19 22 12 13 5 13 19"/><polygon points="2 19 11 12 2 5 2 19"/></svg>
-                </button>
-                <div class="speed-control">
-                  <span style="font-size:12px;color:#6b7280">速度:</span>
-                  <select class="control-select" style="width:80px" v-model.number="dynamicSpeed" @change="setDynamicSpeed">
-                    <option :value="0.5">0.5x</option>
-                    <option :value="1">1x</option>
-                    <option :value="2">2x</option>
-                    <option :value="5">5x</option>
-                    <option :value="10">10x</option>
-                  </select>
-                </div>
-                <div class="time-display" style="margin-left:auto">
-                  <span class="current-time">{{ dynamicCurrentTime.toFixed(1) }}</span>
-                  <span style="color:#9ca3af"> / {{ dynamicMaxTime.toFixed(1) }}</span>
-                </div>
-              </div>
-              
-              <!-- Timeline Slider -->
-              <div class="timeline-container">
-                <input type="range" class="timeline-slider" 
-                  :min="0" :max="dynamicMaxTime" :step="0.5"
-                  v-model.number="dynamicCurrentTime"
-                  @input="seekDynamicTime">
-                <div class="timeline-progress" :style="{width: dynamicProgress + '%'}"></div>
-              </div>
-            </div>
-          </div>
-          
-          <!-- Process Flow -->
-          <div class="panel">
-            <div class="panel-header">
-              <div class="panel-title">工序流程图</div>
-              <span style="font-size:12px;color:#6b7280">9道工序 | 18个工位 | 8个并发冰箱</span>
-            </div>
-            <div class="panel-body">
-              <div class="process-flow-container">
-                <div class="process-flow">
-                  <div v-for="(stage, sIdx) in processFlow" :key="sIdx" class="process-stage">
-                    <div class="stage-connector" v-if="sIdx > 0">
-                      <svg width="20" height="20" viewBox="0 0 20 20">
-                        <path d="M2 10 L18 10 M12 5 L18 10 L12 15" stroke="#d1d5db" stroke-width="2" fill="none"/>
-                      </svg>
-                    </div>
-                    <div class="stage-boxes">
-                      <div v-for="proc in stage.processes" :key="proc.id" 
-                           class="process-box" 
-                           :style="{backgroundColor: proc.color}"
-                           :class="{active: currentProcessId === proc.id, completed: completedProcessIds.includes(proc.id)}">
-                        <div class="process-name">{{ proc.name }}</div>
-                        <div class="process-time">{{ getProcessStandardTime(proc.id) }}min</div>
-                        <div class="process-indicator" v-if="stage.is_parallel">
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6 L16 6 M8 12 L16 12 M8 18 L16 18"/></svg>
-                        </div>
-                      </div>
-                    </div>
-                    <div class="stage-label">阶段{{ sIdx + 1 }}</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-          
-          <!-- Factory Layout with Animation -->
-          <div class="grid-2">
-            <div class="panel">
-              <div class="panel-header">
-                <div class="panel-title">工厂布局 (18工位)</div>
-                <span style="font-size:12px;color:#6b7280">T={{ dynamicCurrentTime.toFixed(1) }}</span>
-              </div>
-              <div class="panel-body">
-                <div class="factory-dynamic-container">
-                  <svg class="factory-dynamic-svg" viewBox="-10 -10 420 130" preserveAspectRatio="xMidYMid meet">
-                    <!-- Grid Background -->
-                    <defs>
-                      <pattern id="dynamicGrid" width="20" height="20" patternUnits="userSpaceOnUse">
-                        <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#e5e7eb" stroke-width="0.5"/>
-                      </pattern>
-                      <pattern id="workstationPattern" width="36" height="30" patternUnits="userSpaceOnUse">
-                        <rect width="36" height="30" fill="transparent"/>
-                      </pattern>
-                    </defs>
-                    <rect width="100%" height="100%" fill="url(#dynamicGrid)"/>
-                    
-                    <!-- Warehouse -->
-                    <g class="warehouse">
-                      <rect x="-12" y="-12" width="24" height="24" fill="#6366f1" rx="4"/>
-                      <text x="0" y="4" font-size="9" fill="#fff" text-anchor="middle" font-weight="bold">仓</text>
-                    </g>
-                    
-                    <!-- Workstations Row 1 (0-8) -->
-                    <g v-for="ws in dynamicWorkstations.slice(0, 9)" :key="'ws1-'+ws.id"
-                       :transform="'translate(' + ws.position[0] + ',' + ws.position[1] + ')'"
-                       class="workstation-group">
-                      <rect x="-16" y="-12" width="32" height="24" 
-                            :fill="ws.color" rx="4"
-                            :class="{busy: ws.status === 'busy', idle: ws.status === 'idle'}"
-                            :stroke="ws.status === 'busy' ? '#059669' : '#d1d5db'"
-                            stroke-width="2"/>
-                      <text x="0" y="-2" font-size="9" fill="#fff" text-anchor="middle" font-weight="bold">W{{ ws.id }}</text>
-                      <text x="0" y="8" font-size="7" fill="#fff" text-anchor="middle" opacity="0.8">{{ ws.process_name.substring(0, 3) }}</text>
-                      <!-- Job indicator -->
-                      <circle v-if="ws.current_job_id !== null" :cx="0" cy="20" r="5" :fill="getJobColor(ws.current_job_id)"/>
-                      <text v-if="ws.current_job_id !== null" y="23" font-size="7" fill="#fff" text-anchor="middle" font-weight="bold">{{ ws.current_job_id + 1 }}</text>
-                      <!-- Remaining time -->
-                      <text v-if="ws.remaining_time > 0" x="0" y="-16" font-size="8" fill="#059669" text-anchor="middle">{{ ws.remaining_time.toFixed(0) }}s</text>
-                    </g>
-                    
-                    <!-- Workstations Row 2 (9-17) -->
-                    <g v-for="ws in dynamicWorkstations.slice(9, 18)" :key="'ws2-'+ws.id"
-                       :transform="'translate(' + ws.position[0] + ',' + ws.position[1] + ')'"
-                       class="workstation-group">
-                      <rect x="-16" y="-12" width="32" height="24" 
-                            :fill="ws.color" rx="4"
-                            :class="{busy: ws.status === 'busy', idle: ws.status === 'idle'}"
-                            :stroke="ws.status === 'busy' ? '#059669' : '#d1d5db'"
-                            stroke-width="2"/>
-                      <text x="0" y="-2" font-size="9" fill="#fff" text-anchor="middle" font-weight="bold">W{{ ws.id }}</text>
-                      <text x="0" y="8" font-size="7" fill="#fff" text-anchor="middle" opacity="0.8">{{ ws.process_name.substring(0, 3) }}</text>
-                      <!-- Job indicator -->
-                      <circle v-if="ws.current_job_id !== null" :cx="0" cy="20" r="5" :fill="getJobColor(ws.current_job_id)"/>
-                      <text v-if="ws.current_job_id !== null" y="23" font-size="7" fill="#fff" text-anchor="middle" font-weight="bold">{{ ws.current_job_id + 1 }}</text>
-                      <!-- Remaining time -->
-                      <text v-if="ws.remaining_time > 0" x="0" y="-16" font-size="8" fill="#059669" text-anchor="middle">{{ ws.remaining_time.toFixed(0) }}s</text>
-                    </g>
-                    
-                    <!-- Refrigerator Jobs Animation -->
-                    <g v-for="job in dynamicJobs" :key="'job-'+job.id"
-                       :transform="'translate(' + job.position[0] + ',' + job.position[1] + ')'"
-                       class="job-animation"
-                       v-show="job.status !== 'completed'">
-                      <rect x="-10" y="-8" width="20" height="16" :fill="getJobColor(job.id)" rx="3" opacity="0.9"/>
-                      <text y="3" font-size="9" fill="#fff" text-anchor="middle" font-weight="bold">{{ job.id + 1 }}</text>
-                      <text y="20" font-size="7" fill="#6b7280" text-anchor="middle">{{ job.current_process !== null ? 'P' + job.current_process : '等待' }}</text>
-                    </g>
-                    
-                    <!-- Animation Trail -->
-                    <circle v-for="(trail, idx) in jobTrails" :key="'trail-'+idx"
-                            :cx="trail.x" :cy="trail.y" r="2" 
-                            :fill="getJobColor(trail.jobId)" opacity="0.3"/>
-                  </svg>
-                </div>
-                
-                <!-- Legend -->
-                <div class="legend" style="margin-top:12px">
-                  <div class="legend-item" v-for="(proc, pid) in processDefinitions" :key="'leg-'+pid">
-                    <div class="legend-color" :style="{backgroundColor: proc.color}"></div>
-                    <span>{{ proc.name }}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-            
-            <!-- Gantt Chart -->
-            <div class="panel">
-              <div class="panel-header">
-                <div class="panel-title">甘特图</div>
-                <span style="font-size:12px;color:#6b7280">同步可视化</span>
-              </div>
-              <div class="panel-body" style="padding:8px">
-                <div class="gantt-dynamic-container" v-html="dynamicGanttSvg"></div>
-              </div>
-            </div>
-          </div>
-          
-          <!-- Jobs Status -->
-          <div class="panel">
-            <div class="panel-header">
-              <div class="panel-title">冰箱作业状态 (8台)</div>
-              <div class="stats-inline">
-                <span class="stat-badge completed">{{ completedJobCount }} 已完成</span>
-                <span class="stat-badge processing">{{ processingJobCount }} 加工中</span>
-                <span class="stat-badge waiting">{{ waitingJobCount }} 等待</span>
-              </div>
-            </div>
-            <div class="panel-body">
-              <div class="jobs-grid">
-                <div v-for="job in dynamicJobs" :key="'job-st-'+job.id" 
-                     class="job-card" 
-                     :class="job.status"
-                     :style="{borderLeftColor: getJobColor(job.id)}">
-                  <div class="job-header">
-                    <span class="job-name">{{ job.name }}</span>
-                    <span class="job-status-badge" :style="{backgroundColor: getStatusColor(job.status)}">
-                      {{ getStatusText(job.status) }}
-                    </span>
-                  </div>
-                  <div class="job-progress">
-                    <div class="progress-bar">
-                      <div class="progress-fill" :style="{width: (job.completion_rate * 100) + '%', backgroundColor: getJobColor(job.id)}"></div>
-                    </div>
-                    <span class="progress-text">{{ job.completed_count }}/9</span>
-                  </div>
-                  <div class="job-process" v-if="job.current_process !== null">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                    正在: {{ getProcessName(job.current_process) }}
-                  </div>
-                  <div class="job-process completed" v-else-if="job.completed_count === 9">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
-                    全部完成
-                  </div>
-                  <div class="job-process waiting" v-else>
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
-                    等待中
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-          
-          <!-- Statistics -->
-          <div class="stats-grid">
-            <div class="stat-card">
-              <div class="stat-card-header">
-                <span class="stat-card-title">完成率</span>
-                <div class="stat-card-icon" style="background:#dbeafe">%</div>
-              </div>
-              <div class="stat-card-value">{{ (completionRate * 100).toFixed(1) }}%</div>
-              <div class="stat-card-label">{{ completedJobCount }}/8 台</div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-card-header">
-                <span class="stat-card-title">工位利用率</span>
-                <div class="stat-card-icon" style="background:#d1fae5">⚙</div>
-              </div>
-              <div class="stat-card-value">{{ (workstationUtilization * 100).toFixed(1) }}%</div>
-              <div class="stat-card-label">{{ busyWorkstationCount }}/18 工位</div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-card-header">
-                <span class="stat-card-title">吞吐量</span>
-                <div class="stat-card-icon" style="background:#fef3c7">📦</div>
-              </div>
-              <div class="stat-card-value">{{ throughput.toFixed(2) }}</div>
-              <div class="stat-card-label">台/10时间</div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-card-header">
-                <span class="stat-card-title">平均进度</span>
-                <div class="stat-card-icon" style="background:#ede9fe">📊</div>
-              </div>
-              <div class="stat-card-value">{{ (avgJobProgress * 100).toFixed(1) }}%</div>
-              <div class="stat-card-label">{{ processingJobCount }} 加工中</div>
-            </div>
-          </div>
-        </div>
+
       </main>
     </div>
   </div>
@@ -1174,6 +863,11 @@
 const { createApp, computed, reactive, ref, nextTick, onMounted, onUnmounted, watch } = Vue;
 createApp({
   setup() {
+    const BT = window.MetaForgeTime;
+    const planOrigin = ref(BT.context.origin);
+    const dynamicOrigin = ref(planOrigin.value);
+    const planTime = t => BT.at(t, "minutes", planOrigin.value);
+    const dynamicTime = t => BT.at(t, "minutes", dynamicOrigin.value);
     const urlParams = new URLSearchParams(window.location.search);
     const embedMode = ref(urlParams.get('embed') === '1');
     const validTabs = ['dashboard', 'materials', 'gantt', 'charts', 'dynamic'];
@@ -1189,6 +883,12 @@ createApp({
     const loading = ref(false);
     const error = ref('');
     const result = ref(null);
+    const nativeContract=ref(null);
+    const loadNativeContract=async()=>{try{nativeContract.value=(await axios.get('/masa-qmix/api/process-contract')).data;}catch(e){error.value='QMIX工艺读取失败，请刷新';}};
+    const planName=ref('组装排程'),savedResultId=ref(''),savedResultNote=ref('');
+    const resultHasSchedule=computed(()=>ganttData.value.some(rows=>rows.length));
+    const openDataCenter=()=>window.parent.postMessage({type:'masa-qmix-open-data-center'},window.location.origin);
+    const openSavedDashboard=()=>window.parent.postMessage({type:'masa-qmix-open-saved-dashboard',id:savedResultId.value},window.location.origin);
     let selectedExample = null;
     const makespans = ref([]);
     const rewards = ref([]);
@@ -1201,7 +901,7 @@ createApp({
     const activeTab = ref('dashboard');
     const initialTab = urlParams.get('tab');
     if (initialTab && validTabs.includes(initialTab)) {
-      activeTab.value = initialTab;
+      activeTab.value = ['dynamic','gantt'].includes(initialTab)?'dashboard':initialTab;
     }
     const currentTime = ref('');
     const connectionStatus = ref('disconnected');
@@ -1209,33 +909,38 @@ createApp({
     const rewardCanvas = ref(null);
     let makespanChart = null;
     let rewardChart = null;
-    
+
     // Factory data
     const factoryLayout = ref({ workstations: [], paths: [], charging_stations: [] });
     const agvStates = ref([]);
     const materialFlows = ref([]);
     const showMaterialFlow = ref(true);
     const workstationStatus = ref({});
-    
+
     // Computed
+    const qmixCapable = computed(() => [6, 8, 10].includes(Number(form.n_agents)));
+    const scheduleAlgoHint = computed(() => qmixCapable.value ? `QMIX · ${form.n_agents}台` : `规则排程 · ${form.n_agents || '-'}台`);
     const modelOptions = computed(() => {
       if (form.n_agents === 6) return ['6'];
       if (form.n_agents === 8) return ['8'];
-      return ['10'];
+      if (form.n_agents === 10) return ['10'];
+      return ['rule'];
     });
     const isValid = computed(() => {
-      if (form.n_agents === 6) return form.model_num === '6';
-      if (form.n_agents === 8) return form.model_num === '8';
-      if (form.n_agents === 10) return form.model_num === '10';
-      return false;
+      const n = Number(form.n_agents);
+      if (!Number.isInteger(n) || n < 1 || n > 1000) return false;
+      if (n === 6) return form.model_num === '6';
+      if (n === 8) return form.model_num === '8';
+      if (n === 10) return form.model_num === '10';
+      return true; // 非 QMIX 规模走规则回退
     });
-    
+
     // Stats
     const agvUtilization = ref(0);  // 存储联合评估的AGV利用率
     const stats = computed(() => {
       // 优先使用联合评估返回的makespans计算平均时长
       const avgMs = makespans.value.length ? (makespans.value.reduce((a,b)=>a+b,0)/makespans.value.length) : 0;
-      
+
       // AGV利用率处理：
       // 1. 如果利用率 > 1，说明已经是百分比形式（70表示70%），直接取整
       // 2. 如果利用率在 0-1 之间，说明是小数形式，需要 *100
@@ -1249,12 +954,12 @@ createApp({
         const activeAgv = agvStates.value.filter(a => a.status_name !== 'IDLE' && a.status_name !== 'CHARGING').length;
         utilization = agvStates.value.length ? Math.round(activeAgv/agvStates.value.length*100) : 75;
       }
-      
+
       const avgBattery = agvStates.value.length ? agvStates.value.reduce((a,b)=>a+b.battery_level,0)/agvStates.value.length : 0;
       const activeAgvCount = agvStates.value.filter(a => a.status_name !== 'IDLE' && a.status_name !== 'CHARGING').length;
-      
+
       return {
-        todayOutput: result.value ? result.value.evaluate_epoch : 0,
+        todayOutput: result.value?.shared_order ? result.value.n_agents : (result.value ? result.value.evaluate_epoch : 0),
         avgMakespan: avgMs.toFixed(1),
         agvUtilization: utilization,
         materialRate: 92,
@@ -1263,7 +968,7 @@ createApp({
         avgBattery: avgBattery.toFixed(0)
       };
     });
-    
+
     // Workstations
     const workstations = computed(() => {
       const wsNames = ['钣金成型','内胆吸塑','发泡填充','压缩机安装','管路焊接','电气元件','总装合箱','检测打包'];
@@ -1272,17 +977,17 @@ createApp({
         // 优先使用API返回的occupied字段，如果没有则根据remaining_time判断
         const isOccupied = status.occupied === true || status.occupied === false ? status.occupied : (status.remaining_time > 0);
         const isProcessing = status.remaining_time > 0;
-        
+
         // 状态判断逻辑：
         // 1. 如果occupied=true且有剩余时间，说明正在工作中
         // 2. 如果occupied=false但有剩余时间，说明在等待物料（工位有任务但缺料）
         // 3. 如果都没有，说明工位空闲
         const statusClass = isOccupied ? 'active' : (isProcessing ? 'busy' : 'idle');
         const statusText = isOccupied ? '工作中' : (isProcessing ? '等待物料' : '空闲');
-        
+
         // 工位利用率：工作状态时70-95%，等待物料时40-60%，空闲时0%
         const utilization = isOccupied ? (70 + Math.floor(Math.random() * 25)) : (isProcessing ? (40 + Math.floor(Math.random() * 20)) : 0);
-        
+
         return {
           id,
           name,
@@ -1292,7 +997,7 @@ createApp({
         };
       });
     });
-    
+
     // Materials
     const materials = ref([
       {id:1,name:'钣金件',quantity:450,capacity:500,percent:90},
@@ -1318,7 +1023,7 @@ createApp({
       parts.forEach((p) => {
         const name = p.job_name || '未知工件';
         if (!byJob[name]) {
-          byJob[name] = { job_name: name, parts: [], workstation: p.mapped_workstation, source: '生产车间 MES' };
+          byJob[name] = { job_name: name, parts: [], workstation: p.mapped_workstation, source: result.value?.shared_order?'部件生产计划':'生产车间 MES' };
         }
         byJob[name].parts.push(p.mapped_part_name);
       });
@@ -1369,6 +1074,110 @@ createApp({
       });
     });
 
+    const inboundSelfMade = ref([]);
+    const inboundPurchased = ref([]);
+    const inboundSeedKey = ref('');
+    const drawingName = ref('');
+    const drawingFiles = ref([]);
+    const drawingOpen = ref(false);
+    const drawingUploading = ref(false);
+    const drawingFileInput = ref(null);
+    const drawingUrl = (name) => name ? `${apiBase.value}/api/drawings/file/${encodeURIComponent(name)}` : '';
+    const drawingSrc = computed(() => drawingUrl(drawingName.value));
+    const drawingLabel = (name) => String(name || '').replace(/\.png$/i, '');
+    const selectDrawing = (name) => { if (name) drawingName.value = name; };
+    const triggerAddDrawing = () => drawingFileInput.value?.click();
+    const onDrawingFileSelected = async (event) => {
+      const file = event.target?.files?.[0];
+      event.target.value = '';
+      if (!file) return;
+      if (!/\.png$/i.test(file.name) && file.type !== 'image/png') {
+        error.value = '仅支持 PNG 图纸';
+        return;
+      }
+      drawingUploading.value = true;
+      error.value = '';
+      try {
+        const body = new FormData();
+        body.append('file', file, file.name);
+        const {data} = await axios.post(`${apiBase.value}/api/drawings`, body, {timeout: 0});
+        if (!data.ok) throw new Error(data.error || '上传失败');
+        drawingFiles.value = data.files || [];
+        drawingName.value = data.file || drawingFiles.value[0] || '';
+      } catch (e) {
+        error.value = e.response?.data?.detail || e.response?.data?.error || e.message || '图纸上传失败';
+      } finally {
+        drawingUploading.value = false;
+      }
+    };
+    const cloneInbound = (rows) => (rows || []).map((row, idx) => ({key:row.key || `row-${idx}-${row.code || ''}`, code:row.code, quantity:row.quantity, source:row.source}));
+    let inboundSeq = 0;
+    const addInbound = (kind) => {
+      inboundSeq += 1;
+      const row = {key:`${kind}-new-${inboundSeq}`, code:'', quantity:1, source:kind==='self'?'本页新增自制':'本页新增外协'};
+      if (kind==='self') inboundSelfMade.value = inboundSelfMade.value.concat(row);
+      else inboundPurchased.value = inboundPurchased.value.concat(row);
+    };
+    const removeInbound = (kind, key) => {
+      if (kind==='self') inboundSelfMade.value = inboundSelfMade.value.filter((row) => row.key !== key);
+      else inboundPurchased.value = inboundPurchased.value.filter((row) => row.key !== key);
+    };
+    const inboundError = () => {
+      const rows = inboundSelfMade.value.concat(inboundPurchased.value);
+      if (!rows.length) return '请至少保留一行自制件或外协件';
+      if (rows.some((row) => !String(row.code || '').trim())) return '来料唯一标识不能为空';
+      if (rows.some((row) => !Number.isInteger(Number(row.quantity)) || Number(row.quantity) < 1)) return '来料数量须为正整数';
+      const unique = (list) => new Set(list.map((row) => String(row.code).trim())).size === list.length;
+      if (!unique(inboundSelfMade.value)) return '自制件标识不能重复';
+      if (!unique(inboundPurchased.value)) return '外协件标识不能重复';
+      return '';
+    };
+    const buildSelfMadeInbound = () => {
+      const parts = readinessData.value?.self_made_parts || [];
+      const units = Number(readinessData.value?.product_units || 1) || 1;
+      const byKey = {};
+      parts.forEach((part, idx) => {
+        const code = String(part.mapped_part_id || part.job_name || `self-${idx}`);
+        if (!byKey[code]) byKey[code] = {key:code, code, quantity:Number(part.quantity || units) || 1, source:part.job_name || (result.value?.shared_order ? '部件生产计划' : '生产车间')};
+      });
+      return Object.values(byKey);
+    };
+    const buildPurchasedInbound = () => {
+      const units = Number(readinessData.value?.product_units || 1) || 1;
+      const list = purchasedPartsOverview.value.length ? purchasedPartsOverview.value : (purchasedPartsCatalog.value?.parts || readinessData.value?.purchased_parts || []);
+      return list.map((part, idx) => ({
+        key:String(part.id || part._key || idx),
+        code:String(part.id || part.name || `buy-${idx}`),
+        quantity:Number(part.quantity || units) || 1,
+        source:part.transit_supplier || part.supplier || part.category || '外协供应商',
+      }));
+    };
+    const seedInbound = (saved) => {
+      const key = [readinessData.value?.id || '', selectedExample?.id || ''].join(':');
+      if (saved && (saved.selfMade || saved.purchased)) {
+        inboundSelfMade.value = cloneInbound(saved.selfMade);
+        inboundPurchased.value = cloneInbound(saved.purchased);
+        inboundSeedKey.value = key;
+        return;
+      }
+      if (inboundSeedKey.value === key && (inboundSelfMade.value.length || inboundPurchased.value.length)) return;
+      inboundSelfMade.value = buildSelfMadeInbound();
+      inboundPurchased.value = buildPurchasedInbound();
+      inboundSeedKey.value = key;
+    };
+    const loadDrawings = async () => {
+      drawingFiles.value = [];
+      drawingName.value = '';
+      try {
+        const {data} = await axios.get(`${apiBase.value}/api/drawings`);
+        drawingFiles.value = data.files || [];
+        drawingName.value = data.default || drawingFiles.value[0] || '';
+      } catch {
+        drawingName.value = '海尔冰箱专业图纸生成 (1).png';
+        drawingFiles.value = drawingName.value ? [drawingName.value] : [];
+      }
+    };
+
     const kittingMaterialStats = computed(() => {
       const selfCount = selfMadePartsOverview.value.length;
       const purchasedCount = purchasedPartsOverview.value.length;
@@ -1401,19 +1210,20 @@ createApp({
     });
     const tasks = ref([]);
     const deliveryRecords = ref([]);
-    
+
     // Methods
     const updateTime = () => {
       const now = new Date();
       currentTime.value = now.toLocaleString('zh-CN', {year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
     };
-    
+
     const onAgentsChange = () => {
-      if (form.n_agents === 6 && form.model_num !== '6') form.model_num = '6';
-      if (form.n_agents === 8 && form.model_num !== '8') form.model_num = '8';
-      if (form.n_agents === 10 && form.model_num !== '10') form.model_num = '10';
+      if (form.n_agents === 6) form.model_num = '6';
+      else if (form.n_agents === 8) form.model_num = '8';
+      else if (form.n_agents === 10) form.model_num = '10';
+      else form.model_num = 'rule';
     };
-    
+
     const loadFactoryData = async () => {
       try {
         const layoutResp = await axios.get(`${apiBase.value}/api/factory/layout`, {timeout:5000});
@@ -1440,7 +1250,7 @@ createApp({
         }
       }
     };
-    
+
     const getDefaultLayout = () => ({
       workstations: [
         {id:0,name:'钣金成型',position:[60,0],buffer_position:[55,5],process_name:'钣金成型'},
@@ -1462,14 +1272,14 @@ createApp({
         {id:0,position:[0,0]},{id:1,position:[60,50]},{id:2,position:[120,50]},{id:3,position:[180,50]}
       ]
     });
-    
+
     const getDefaultAGV = () => [
       {id:0,name:'AGV0',type:'重型',status_name:'MOVING',position:[90,25],battery_level:85.5,current_load:150,max_capacity:500},
       {id:1,name:'AGV1',type:'轻型',status_name:'IDLE',position:[150,50],battery_level:100,current_load:0,max_capacity:100},
       {id:2,name:'AGV2',type:'流体',status_name:'LOADING',position:[210,15],battery_level:72.3,current_load:200,max_capacity:200},
       {id:3,name:'AGV3',type:'通用',status_name:'CHARGING',position:[30,50],battery_level:45.0,current_load:0,max_capacity:150}
     ];
-    
+
     const generateMaterialFlows = () => {
       const flows = [];
       const colors = ['#6366f1','#3b82f6','#10b981','#f59e0b'];
@@ -1485,34 +1295,37 @@ createApp({
       });
       materialFlows.value = flows;
     };
-    
+
     const getAgvColor = (statusName) => {
       const colors = {'IDLE':'#10b981','MOVING':'#3b82f6','LOADING':'#f59e0b','UNLOADING':'#f59e0b','CHARGING':'#8b5cf6','RETURNING':'#6366f1','BROKEN':'#ef4444'};
       return colors[statusName] || '#64748b';
     };
-    
+
     const getWorkstationColor = (wsId) => {
       const status = workstationStatus.value[wsId];
       if (!status) return '#3b82f6';
       // 优先使用occupied字段，如果没有则根据remaining_time判断
       const isOccupied = status.occupied === true || status.occupied === false ? status.occupied : (status.remaining_time > 0);
       const isProcessing = status.remaining_time > 0;
-      
+
       if (isOccupied) return '#22c55e';      // 绿色 - 工作中
       if (isProcessing) return '#f59e0b';    // 橙色 - 等待物料
       return '#3b82f6';                      // 蓝色 - 空闲
     };
-    
+
     const refreshFactory = () => loadFactoryData();
     const refreshAGV = () => loadFactoryData();
 
     function applyExampleMaterials(example) {
+      const materialContext=example.payload?.material_context;
+      if(materialContext){readinessData.value=materialContext.readiness;purchasedPartsCatalog.value=materialContext.purchasedParts || {parts:[]};integrationMaterialsOverview.value=materialContext.overview || [];seedInbound(materialContext.inbound);return;}
       const definition = example.definition, supply = example.supply;
-      if (!definition || !supply) {readinessData.value=null;integrationMaterialsOverview.value=[];purchasedPartsCatalog.value={parts:[]};return;}
-      readinessData.value = {plan_name:example.name, product_units:definition.units, status:'planned', self_made_parts:definition.factories.map(f => ({job_name:f.job_names.join('、'), mapped_part_name:f.spec, mapped_workstation:'总装合箱', source:'self_made'}))};
+      if (!definition || !supply) {readinessData.value=null;integrationMaterialsOverview.value=[];purchasedPartsCatalog.value={parts:[]};seedInbound();return;}
+      readinessData.value = {plan_name:example.name, product_units:definition.units, status:'planned', self_made_parts:definition.factories.map(f => ({job_name:f.job_names.join('、'), mapped_part_id:f.spec, mapped_part_name:f.spec, mapped_workstation:f.workstation || '总装合箱', source:'self_made'}))};
       purchasedPartsCatalog.value = {parts:supply.catalog};
-      integrationMaterialsOverview.value = supply.catalog.map(p => ({...p, on_hand:Number(supply.state.materials[p.id]?.on_hand || 0), in_transit_qty:0, stock_status:'按案例采购计划到货'}));
+      integrationMaterialsOverview.value = supply.catalog.map(p => ({...p, on_hand:Number(supply.state.materials[p.id]?.on_hand || 0), in_transit_qty:0, stock_status:'按采购计划到货'}));
       supplySummary.value = null; supplyInTransit.value = [];
+      seedInbound();
     }
     async function loadReadinessIntegration() {
       if (selectedExample) { applyExampleMaterials(selectedExample); return; }
@@ -1520,14 +1333,14 @@ createApp({
         const resp = await axios.get('/api/integrations/readiness/latest');
         readinessData.value = resp.data;
         if (readinessData.value?.product_units) {
-          form.evaluate_epoch = Math.max(1, Math.min(20, Number(readinessData.value.product_units) || 8));
+          // Preserve the user's evaluation rounds when refreshing materials.
         }
       } catch {
         try {
           const resp = await axios.get('/api/integrations/readiness/last');
           readinessData.value = resp.data?.status === 'ready' ? resp.data : null;
           if (readinessData.value?.product_units) {
-            form.evaluate_epoch = Math.max(1, Math.min(20, Number(readinessData.value.product_units) || 8));
+            // Preserve the user's evaluation rounds when refreshing materials.
           }
         } catch {
           readinessData.value = null;
@@ -1561,11 +1374,20 @@ createApp({
         }
       }
       if (selectedExample) applyExampleMaterials(selectedExample);
+      else seedInbound();
     }
-    
+
+    const orderBound = ref(false);
     const submit = async () => {
-      if (selectedExample) { error.value = '请返回当前结果后再运行QMIX评估'; return; }
+      if(orderBound.value){error.value='请使用上方「配置组装并排程」，按订单BOM和生产结果计算';return;}
+      if (!planName.value.trim() || !isValid.value) {error.value='请填写计划名称，并检查产品数量（1–1000）';return;}
+      if (qmixCapable.value && (!Number.isInteger(form.evaluate_epoch) || form.evaluate_epoch<1)) {error.value='请检查评估轮数';return;}
+      const inboundMsg = inboundError();
+      if (inboundMsg) {error.value=inboundMsg;return;}
       error.value = '';
+      savedResultId.value='';savedResultNote.value='';
+      selectedExample=null;savedPlanId.value='';dynamicPause();currentGanttData=[];dynamicJobs.value=[];dynamicWorkstations.value=[];dynamicGanttSvg.value='';dynamicMaxTime.value=0;dynamicCurrentTime.value=0;
+      if(embedMode.value)window.parent.postMessage({type:'masa-qmix-experiment-start'},window.location.origin);
       result.value = null;
       makespans.value = [];
       rewards.value = [];
@@ -1578,66 +1400,43 @@ createApp({
       }
       loading.value = true;
       try {
-        if (readinessData.value?.id && readinessData.value.status === 'ready') {
-          try {
-            await axios.post(`/api/integrations/readiness/${readinessData.value.id}/consume`);
-            readinessData.value = { ...readinessData.value, status: 'consumed' };
-          } catch (e) {
-            console.warn('consume readiness failed', e);
-          }
-        }
         const resp = await axios.post(`${apiBase.value}/evaluate`, {
+          plan_name: planName.value.trim(),origin_at:new Date(planOrigin.value*1000).toISOString(),
           scene_mode: form.scene_mode,
           n_agents: form.n_agents,
           n_agvs: form.n_agvs,
           model_num: form.model_num,
           evaluate_epoch: form.evaluate_epoch,
+          material_context:{readiness:readinessData.value,purchasedParts:purchasedPartsCatalog.value,overview:integrationMaterialsOverview.value,inbound:{selfMade:inboundSelfMade.value,purchased:inboundPurchased.value}},
           readiness_id: readinessData.value?.id || null
         }, {timeout: 0});
-        result.value = resp.data;
-        if (resp.data.ok) {
-          makespans.value = Array.isArray(resp.data.makespans) ? resp.data.makespans : [];
-          rewards.value = Array.isArray(resp.data.rewards) ? resp.data.rewards : [];
-          ganttData.value = Array.isArray(resp.data.gantt) ? resp.data.gantt : [];
-          episodeCount.value = typeof resp.data.episode_count === 'number' ? resp.data.episode_count : makespans.value.length || rewards.value.length;
-          if (!episodeCount.value) episodeCount.value = resp.data.evaluate_epoch || 0;
-          
-          // 处理联合评估的AGV数据
-          if (resp.data.scene_mode === 'joint' && resp.data.agv_states) {
-            agvStates.value = resp.data.agv_states;
-            agvUtilization.value = resp.data.agv_utilization || 0;
-            // 更新工位状态
-            if (resp.data.workstation_states) {
-              resp.data.workstation_states.forEach(ws => {
-                workstationStatus.value[ws.id] = ws;
-              });
-            }
-          }
-          
-          selectedEpisode.value = 1;
-          await nextTick();
-          renderCharts();
-          loadGantt(true);
-        }
+        if (!resp.data.ok)throw new Error(resp.data.error || '计算失败');
+        if (!resp.data.history_id)throw new Error('计算结果未保存到数据中心，看板未更新，请重试');
+        const saved=(await axios.get('/api/operations-tools/data-center/assembly/'+encodeURIComponent(resp.data.history_id))).data;
+        await loadSavedPlans();
+        applySavedRecord(saved);
+        savedResultId.value=saved.id;
+        savedResultNote.value=resultHasSchedule.value?'组装方案已写入数据中心，可加载看板执行。':'已保存到数据中心，但本次未生成工序排程。';
+        if(embedMode.value)window.parent.postMessage({type:'masa-qmix-selected-plan',id:saved.id},window.location.origin);
       } catch (e) {
         error.value = e.response?.data?.error || e.message || '请求失败';
       } finally {
         loading.value = false;
       }
     };
-    
+
     const renderCharts = () => {
       const ms = makespans.value.slice(0,20);
       const rs = rewards.value.slice(0,20);
       if (makespanChart) { makespanChart.destroy(); makespanChart = null; }
       if (rewardChart) { rewardChart.destroy(); rewardChart = null; }
-      
+
       if (makespanCanvas.value && ms.length) {
         makespanChart = new Chart(makespanCanvas.value.getContext('2d'), {
           type: 'line',
           data: {
             labels: ms.map((_,i)=>i+1),
-            datasets: [{label:'Makespan',data:ms,borderColor:'#2563eb',backgroundColor:'rgba(37,99,235,0.1)',tension:0.3,fill:true,pointRadius:4}]
+            datasets: [{label:'排程历时（分钟）',data:ms,borderColor:'#2563eb',backgroundColor:'rgba(37,99,235,0.1)',tension:0.3,fill:true,pointRadius:4}]
           },
           options: {responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}
         });
@@ -1653,7 +1452,7 @@ createApp({
         });
       }
     };
-    
+
     const loadGantt = async (preferLocal = false) => {
       ganttError.value = '';
       if (!episodeCount.value) {
@@ -1682,7 +1481,7 @@ createApp({
         ganttError.value = e.message || '拉取失败';
       }
     };
-    
+
     const buildGantt = (data) => {
       if (!Array.isArray(data) || !data.length) return '';
       const rowsRaw = data.filter(d => Array.isArray(d) && d.length >= 4);
@@ -1707,7 +1506,8 @@ createApp({
       const gap = 10;
       const height = margin * 2 + sites.length * (rowHeight + gap) + margin;
       const innerWidth = containerWidth - margin * 2;
-      const xScale = (t) => margin + (t / Math.max(maxTime,1)) * innerWidth;
+      const minTime = Math.min(...rowsRaw.map(r => Number(r[0])));
+      const xScale = (t) => margin + ((t-minTime) / Math.max(maxTime-minTime,1)) * innerWidth;
       const colors = ['#2563eb','#f59e0b','#10b981','#ef4444','#8b5cf6','#0ea5e9','#14b8a6','#a855f7','#f97316'];
       const rows = [];
       sites.forEach((site, index) => {
@@ -1718,7 +1518,7 @@ createApp({
           const x2 = xScale(task.start + task.dur);
           const color = colors[Math.abs(task.plane) % colors.length];
           const rectWidth = Math.max(2, x2 - x1);
-          rows.push(`<rect x="${x1}" y="${y}" width="${rectWidth}" height="${rowHeight}" rx="4" fill="${color}" opacity="0.9"/>`);
+          rows.push(`<rect x="${x1}" y="${y}" width="${rectWidth}" height="${rowHeight}" rx="4" fill="${color}" opacity="0.9"><title>产品${task.plane} · ${planTime(task.start)}—${planTime(task.start+task.dur)} · 持续${task.dur}分钟</title></rect>`);
           if (rectWidth > 35) {
             rows.push(`<text x="${x1 + rectWidth/2}" y="${y + rowHeight/2 + 5}" font-size="11" fill="#fff" text-anchor="middle">P${task.plane}</text>`);
           }
@@ -1731,10 +1531,10 @@ createApp({
       const ticks = [];
       const tickCount = 8;
       for (let i = 0; i <= tickCount; i++) {
-        const t = (maxTime / tickCount) * i;
+        const t = minTime + ((maxTime-minTime) / tickCount) * i;
         const x = xScale(t);
         ticks.push(`<line x1="${x}" y1="${height - margin + 6}" x2="${x}" y2="${height - margin + 12}" stroke="#9ca3af" stroke-width="1"/>`);
-        ticks.push(`<text x="${x - 8}" y="${height - margin + 26}" font-size="11" fill="#6b7280">${t.toFixed(0)}</text>`);
+        ticks.push(`<text x="${x}" y="${height - margin + 26}" font-size="11" text-anchor="${i===0?'start':i===tickCount?'end':'middle'}" fill="#6b7280">${planTime(t)}</text>`);
       }
       return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${containerWidth} ${height}" style="width:100%;height:auto">
         <rect x="0" y="0" width="${containerWidth}" height="${height}" fill="#fff"/>
@@ -1744,12 +1544,12 @@ createApp({
         ${ticks.join('')}
       </svg>`;
     };
-    
+
     const getColorForPlane = (plane) => {
       const colors = ['#2563eb','#f59e0b','#10b981','#ef4444','#8b5cf6','#0ea5e9','#14b8a6','#a855f7','#f97316'];
       return colors[Math.abs(plane) % colors.length];
     };
-    
+
     const buildLegend = (data) => {
       if (!Array.isArray(data) || !data.length) { ganttLegend.value = ''; return; }
       const counts = data.reduce((acc, d) => {const p = String(d[3]); acc[p] = (acc[p]||0) + 1; return acc;}, {});
@@ -1764,7 +1564,7 @@ createApp({
       }).join('');
       ganttLegend.value = `<div class="legend">${items}</div>`;
     };
-    
+
     const downloadSvg = () => {
       const container = document.querySelector('.gantt-svg-container');
       if (!container) return;
@@ -1777,7 +1577,7 @@ createApp({
       document.body.appendChild(a); a.click(); a.remove();
       URL.revokeObjectURL(url);
     };
-    
+
     const downloadPdf = async () => {
       const container = document.querySelector('.gantt-svg-container');
       if (!container) return;
@@ -1797,9 +1597,9 @@ createApp({
         pdf.save(`gantt_ep${selectedEpisode.value}.pdf`);
       };
     };
-    
+
     const exportCSV = () => {
-      let csv = 'Episode,Makespan,Reward\n';
+      let csv = 'Episode,排程历时（分钟）,Reward\n';
       makespans.value.forEach((ms, i) => {
         csv += `${i+1},${ms},${rewards.value[i] ? rewards.value[i].toFixed(3) : ''}\n`;
       });
@@ -1810,20 +1610,20 @@ createApp({
       document.body.appendChild(a); a.click(); a.remove();
       URL.revokeObjectURL(url);
     };
-    
+
     const fmt = (v) => {
       if (v === null || v === undefined || Number.isNaN(v)) return '-';
       const num = Number(v);
       return Math.abs(num) >= 100 ? num.toFixed(0) : num.toFixed(3);
     };
-    
+
     // ============ Dynamic Visualization ============
     // 动态演示核心数据
     const dynamicLoading = ref(false);
     const dynamicPlaying = ref(false);
-    const dynamicSpeed = ref(1);
+    const dynamicSpeed = ref(60);
     const dynamicCurrentTime = ref(0);
-    const dynamicMaxTime = ref(100);
+    const dynamicMaxTime = ref(0);
     const dynamicProgress = computed(() => dynamicMaxTime.value > 0 ? (dynamicCurrentTime.value / dynamicMaxTime.value) * 100 : 0);
     const dynamicWorkstations = ref([]);
     const dynamicJobs = ref([]);
@@ -1833,9 +1633,9 @@ createApp({
     const jobTrails = ref([]);
     const currentProcessId = ref(null);
     const completedProcessIds = ref([]);
-    let dynamicPlayInterval = null;
+    let dynamicPlayInterval = null, lastDynamicFrame=0;
     let currentGanttData = [];  // 甘特图原始数据
-    
+
     // ============ Supply Chain ============
     const supplyChainData = ref({
       suppliers: [],
@@ -1855,7 +1655,7 @@ createApp({
     const supplyChainAGVs = ref([]);
     const processDependency = ref({ nodes: [], links: [], criticalPath: [] });
     const materialFlowAnimations = ref([]);
-    
+
     const completedJobCount = computed(() => dynamicJobs.value.filter(j => j.status === 'completed').length);
     const processingJobCount = computed(() => dynamicJobs.value.filter(j => j.status === 'processing').length);
     const waitingJobCount = computed(() => dynamicJobs.value.filter(j => j.status === 'waiting').length);
@@ -1865,26 +1665,26 @@ createApp({
       return dynamicWorkstations.value.filter(ws => ws.status === 'busy').length / dynamicWorkstations.value.length;
     });
     const busyWorkstationCount = computed(() => dynamicWorkstations.value.filter(ws => ws.status === 'busy').length);
-    const throughput = computed(() => completedJobCount.value / Math.max(0.1, dynamicCurrentTime.value / 10));
+    const throughput = computed(() => completedJobCount.value / Math.max(0.1, dynamicCurrentTime.value));
     const avgJobProgress = computed(() => {
       if (!dynamicJobs.value.length) return 0;
       return dynamicJobs.value.reduce((sum, j) => sum + (j.completion_rate || 0), 0) / dynamicJobs.value.length;
     });
-    
+
     // 工序颜色映射
     const jobColors = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#8b5cf6', '#ec4899'];
     const getJobColor = (jobId) => jobColors[jobId % jobColors.length];
-    
+
     const getStatusColor = (status) => {
       const colors = {completed: '#22c55e', processing: '#3b82f6', waiting: '#6b7280'};
       return colors[status] || '#6b7280';
     };
-    
+
     const getStatusText = (status) => {
       const texts = {completed: '已完成', processing: '加工中', waiting: '等待'};
       return texts[status] || status;
     };
-    
+
     const getProcessName = (processId) => {
       if (processDefinitions.value[processId]) {
         return processDefinitions.value[processId].name;
@@ -1892,7 +1692,7 @@ createApp({
       const names = ['钣金成型', '内胆吸塑', '发泡填充', '压缩机安装', '管路焊接', '电气装配', '总装合箱', '检测调试', '打包入库'];
       return names[processId] || `工序${processId}`;
     };
-    
+
     const getProcessStandardTime = (processId) => {
       if (processDefinitions.value[processId]) {
         return processDefinitions.value[processId].standard_time;
@@ -1900,91 +1700,32 @@ createApp({
       const times = [8, 6, 12, 10, 9, 7, 11, 5, 4];
       return times[processId] || 0;
     };
-    
+
     // ============ 动态演示核心方法 ============
-    
+
     // 初始化动态视图
     const initDynamicView = async () => {
       if (dynamicWorkstations.value.length === 0 || currentGanttData.length === 0) {
         await initDemoData();
       }
     };
-    
-    // 加载演示数据
+
+    // The saved schedule is the only execution source. Preserve its absolute origin.
     const initDemoData = async () => {
-      if (selectedExample) {
-        if(selectedExample.compatible===false || selectedExample.payload?.compatibility?.[selectedEpisode.value-1]){error.value='该旧模型尚未适配当前工艺，可查看原始甘特';return;}
-        dynamicStop(); currentGanttData = (ganttData.value[selectedEpisode.value-1] || selectedExample.assembly.rows).map(r => [...r]);
-        dynamicMaxTime.value = Math.max(...currentGanttData.map(r => Number(r[0])+Number(r[1])));
-        processDefinitions.value = Object.fromEntries(selectedExample.processes.map(p => [p.id,{name:p.name,standard_time:p.minutes}]));
-        dynamicCurrentTime.value = 0; updateStateLocally(); return;
-      }
-      dynamicLoading.value = true;
-      try {
-        const resp = await axios.get(`${apiBase.value}/api/production/demo-data?n_jobs=8`, {timeout: 10000});
-        if (resp.data.ok) {
-          const data = resp.data.data;
-          // 保存甘特图原始数据
-          currentGanttData = data.gantt_data || [];
-          // 设置最大时间
-          dynamicMaxTime.value = data.max_time || 100;
-          // 保存工序定义
-          if (data.sync_data && data.sync_data.process_definitions) {
-            processDefinitions.value = data.sync_data.process_definitions;
-          }
-          // 重置时间
-          dynamicCurrentTime.value = 0;
-          // 计算初始状态
-          updateStateLocally();
-        }
-      } catch (e) {
-        console.error('Failed to load demo data:', e);
-        // 使用内置的模拟数据
-        useFallbackDemoData();
-      } finally {
-        dynamicLoading.value = false;
-      }
+      dynamicPause(); error.value='';currentGanttData=[];dynamicJobs.value=[];dynamicWorkstations.value=[];dynamicGanttSvg.value='';dynamicMaxTime.value=0;dynamicCurrentTime.value=0;
+      const rows=ganttData.value[selectedEpisode.value-1] || selectedExample?.assembly?.rows;
+      if(!rows?.length){currentGanttData=[];dynamicJobs.value=[];dynamicWorkstations.value=[];dynamicGanttSvg.value='';dynamicMaxTime.value=0;return;}
+      if(selectedExample?.compatible===false || selectedExample?.payload?.compatibility?.[selectedEpisode.value-1]){error.value=selectedExample?.payload?.compatibility?.[selectedEpisode.value-1] || '该旧计划尚未适配对应工艺，请重新计算；原结果可在数据中心查看';return;}
+      const first=Math.min(...rows.map(r=>Number(r[0])));
+      dynamicOrigin.value=planOrigin.value+first*60;
+      currentGanttData=rows.map(r=>[Number(r[0])-first,...r.slice(1).map(Number)]);
+      dynamicMaxTime.value=Math.max(...currentGanttData.map(r=>r[0]+r[1]));
+      processDefinitions.value=Object.fromEntries((selectedExample?.processes || []).map(p=>[p.id,{name:p.name,standard_time:p.minutes,color:getJobColor(p.id)}]));
+      dynamicCurrentTime.value=0;updateStateLocally();
     };
-    
-    // 使用内置备用演示数据
-    const useFallbackDemoData = () => {
-      // 工序标准时间
-      const processTimes = [8, 6, 12, 10, 9, 7, 11, 5, 4];
-      // 工序到工位的映射
-      const processWorkstations = {
-        0: [0, 1], 1: [2, 3], 2: [4, 5], 3: [7, 8], 
-        4: [9, 10], 5: [11, 12], 6: [13, 14], 7: [15, 16], 8: [17]
-      };
-      
-      currentGanttData = [];
-      for (let jobId = 0; jobId < 8; jobId++) {
-        let currentTime = jobId * 2;  // 错峰启动
-        for (let procId = 0; procId < 9; procId++) {
-          const duration = processTimes[procId] + (Math.random() - 0.5) * 2;
-          const wsId = processWorkstations[procId][jobId % 2];
-          currentGanttData.push([currentTime, duration, wsId, jobId, procId]);
-          currentTime += duration;
-        }
-      }
-      
-      dynamicMaxTime.value = 100;
-      processDefinitions.value = {
-        0: {name: '钣金成型', color: '#2563eb', standard_time: 8},
-        1: {name: '内胆吸塑', color: '#7c3aed', standard_time: 6},
-        2: {name: '发泡填充', color: '#0891b2', standard_time: 12},
-        3: {name: '压缩机安装', color: '#059669', standard_time: 10},
-        4: {name: '管路焊接', color: '#d97706', standard_time: 9},
-        5: {name: '电气装配', color: '#dc2626', standard_time: 7},
-        6: {name: '总装合箱', color: '#7c2d12', standard_time: 11},
-        7: {name: '检测调试', color: '#0d9488', standard_time: 5},
-        8: {name: '打包入库', color: '#4b5563', standard_time: 4}
-      };
-      dynamicCurrentTime.value = 0;
-      updateStateLocally();
-    };
-    
+
     // ============ 核心状态计算（基于甘特图数据） ============
-    
+
     // 工位布局位置
     const getWorkstationPosition = (wsId) => {
       if (wsId < 9) {
@@ -1993,25 +1734,26 @@ createApp({
         return [40 + (wsId - 9) * 40, 90];
       }
     };
-    
+
     // 获取工位对应的工序ID
     const getProcessForWorkstation = (wsId) => {
-      if (selectedExample) return selectedExample.processes.find(p => p.workstations.includes(wsId))?.id ?? 0;
+      if (selectedExample?.payload?.process_contract) return null;
+      if (selectedExample) return (selectedExample.processes || []).find(p => p.workstations.includes(wsId))?.id ?? 0;
       const mapping = [0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8];
       return mapping[wsId] ?? 0;
     };
-    
+
     // 根据当前时间更新状态（核心方法）
     const updateStateLocally = () => {
       const time = dynamicCurrentTime.value;
-      
+
       // 初始化18个工位
       const workstations = [];
       for (let i = 0; i < 18; i++) {
         workstations.push({
           id: i,
           process_id: getProcessForWorkstation(i),
-          process_name: getProcessName(getProcessForWorkstation(i)),
+          process_name: selectedExample?.payload?.process_contract?'多能力工位':getProcessName(getProcessForWorkstation(i)),
           position: getWorkstationPosition(i),
           status: 'idle',
           current_job_id: null,
@@ -2019,10 +1761,11 @@ createApp({
           color: processDefinitions.value[getProcessForWorkstation(i)]?.color || '#3b82f6'
         });
       }
-      
+
       // 初始化8个作业
       const jobs = [];
-      for (let i = 0; i < (selectedExample?.assembly?.units || 8); i++) {
+      const jobIds=[...new Set(currentGanttData.map(r=>Number(r[3])))].sort((a,b)=>a-b);
+      for (const i of jobIds) {
         jobs.push({
           id: i,
           name: `冰箱${i + 1}`,
@@ -2031,53 +1774,56 @@ createApp({
           completed_processes: [],
           completion_rate: 0,
           completed_count: 0,
+          total_processes: new Set(currentGanttData.filter(r=>r[3]===i).map(r=>r[4])).size,
           position: getWorkstationPosition(0)
         });
       }
-      
+
+      const jobsById=Object.fromEntries(jobs.map(j=>[j.id,j]));
       // 遍历甘特图数据更新状态
       for (const record of currentGanttData) {
         if (record.length < 5) continue;
         const [start, duration, wsId, jobId, processId] = record;
         const endTime = start + duration;
-        
+
         if (start <= time && time < endTime) {
           // 工序正在执行
           if (workstations[wsId]) {
             workstations[wsId].status = 'busy';
+            workstations[wsId].process_id=processId;workstations[wsId].process_name=getProcessName(processId);workstations[wsId].color=getJobColor(processId);
             workstations[wsId].current_job_id = jobId;
             workstations[wsId].remaining_time = endTime - time;
           }
-          if (jobs[jobId]) {
-            jobs[jobId].status = 'processing';
-            jobs[jobId].current_process = processId;
-            jobs[jobId].position = workstations[wsId]?.position || [0, 0];
+          if (jobsById[jobId]) {
+            jobsById[jobId].status = 'processing';
+            jobsById[jobId].current_process = processId;
+            jobsById[jobId].position = workstations[wsId]?.position || [0, 0];
           }
         } else if (time >= endTime) {
           // 工序已完成
-          if (jobs[jobId] && !jobs[jobId].completed_processes.includes(processId)) {
-            jobs[jobId].completed_processes.push(processId);
-            jobs[jobId].completed_count = jobs[jobId].completed_processes.length;
-            jobs[jobId].completion_rate = jobs[jobId].completed_processes.length / 9;
+          if (jobsById[jobId] && !jobsById[jobId].completed_processes.includes(processId)) {
+            jobsById[jobId].completed_processes.push(processId);
+            jobsById[jobId].completed_count = jobsById[jobId].completed_processes.length;
+            jobsById[jobId].completion_rate = jobsById[jobId].completed_processes.length / Math.max(1,jobsById[jobId].total_processes);
           }
-          if (jobs[jobId]?.completed_count === 9) {
-            jobs[jobId].status = 'completed';
+          if (jobsById[jobId]?.completed_count === jobsById[jobId]?.total_processes) {
+            jobsById[jobId].status = 'completed';
           }
         }
       }
-      
+
       // 更新响应式数据
       dynamicWorkstations.value = workstations;
       dynamicJobs.value = jobs;
-      
+
       // 更新工序状态
       currentProcessId.value = jobs.find(j => j.status === 'processing')?.current_process;
       completedProcessIds.value = jobs.flatMap(j => j.completed_processes || []);
-      
+
       // 更新甘特图
       buildDynamicGantt();
     };
-    
+
     // 构建工序流程图
     const buildProcessFlow = (processDefs) => {
       return [
@@ -2094,19 +1840,19 @@ createApp({
         {stage: 7, processes: [{id: 8, name: '打包入库', color: '#4b5563'}], is_parallel: false}
       ];
     };
-    
+
     // 构建动态甘特图SVG
     const buildDynamicGantt = () => {
       if (!currentGanttData.length) {
         dynamicGanttSvg.value = '<div style="padding:40px;text-align:center;color:#9ca3af">暂无甘特图数据</div>';
         return;
       }
-      
-      const containerWidth = 500;
+
+      const containerWidth = 1000;
       const rowHeight = 20;
       const gap = 4;
       const margin = {top: 30, right: 20, bottom: 30, left: 50};
-      
+
       // 按工位分组
       const tasksByStation = {};
       for (const record of currentGanttData) {
@@ -2115,123 +1861,108 @@ createApp({
         if (!tasksByStation[wsId]) tasksByStation[wsId] = [];
         tasksByStation[wsId].push({start, duration, end: start + duration, jobId, processId});
       }
-      
+
       const maxTime = dynamicMaxTime.value;
       const innerWidth = containerWidth - margin.left - margin.right;
       const xScale = (t) => margin.left + (t / maxTime) * innerWidth;
-      
+
       let svg = `<svg viewBox="0 0 ${containerWidth} ${margin.top + 18 * (rowHeight + gap) + margin.bottom}" xmlns="http://www.w3.org/2000/svg">`;
       svg += `<rect width="100%" height="100%" fill="#fff"/>`;
-      
+
       // 时间轴
       for (let i = 0; i <= 5; i++) {
         const t = (maxTime / 5) * i;
         const x = xScale(t);
         svg += `<line x1="${x}" y1="${margin.top - 10}" x2="${x}" y2="${margin.top + 18 * (rowHeight + gap)}" stroke="#e5e7eb" stroke-width="1"/>`;
-        svg += `<text x="${x}" y="${margin.top - 15}" font-size="10" fill="#6b7280" text-anchor="middle">${t.toFixed(0)}</text>`;
+        svg += `<text x="${x}" y="${margin.top - 15}" font-size="10" fill="#6b7280" text-anchor="${i===0?'start':i===5?'end':'middle'}">${dynamicTime(t)}</text>`;
       }
-      
+
       // 当前时间指示器
       const currentX = xScale(dynamicCurrentTime.value);
-      svg += `<line x1="${currentX}" y1="${margin.top - 5}" x2="${currentX}" y2="${margin.top + 18 * (rowHeight + gap)}" stroke="#ef4444" stroke-width="2"/>`;
-      
+      const cursor=`<line data-current-time="${dynamicCurrentTime.value}" x1="${currentX}" y1="${margin.top - 5}" x2="${currentX}" y2="${margin.top + 18 * (rowHeight + gap)}" stroke="#ef4444" stroke-width="2"/>`;
+
       // 工位行
       for (let wsId = 0; wsId < 18; wsId++) {
         const y = margin.top + wsId * (rowHeight + gap);
         svg += `<text x="${margin.left - 5}" y="${y + rowHeight / 2 + 4}" font-size="10" fill="#374151" text-anchor="end">W${wsId}</text>`;
         svg += `<rect x="${margin.left}" y="${y}" width="${innerWidth}" height="${rowHeight}" fill="#f9fafb" rx="2"/>`;
-        
+
         const tasks = tasksByStation[wsId] || [];
         for (const task of tasks) {
           const x1 = Math.max(xScale(task.start), margin.left);
           const x2 = Math.min(xScale(task.end), margin.left + innerWidth);
           const width = Math.max(0, x2 - x1);
-          
+
           if (width > 0) {
             const isActive = task.start <= dynamicCurrentTime.value && dynamicCurrentTime.value < task.end;
             const color = isActive ? getJobColor(task.jobId) : getJobColor(task.jobId) + '99';
-            
-            svg += `<rect x="${x1}" y="${y + 2}" width="${width}" height="${rowHeight - 4}" fill="${color}" rx="2"/>`;
-            
+
+            svg += `<rect x="${x1}" y="${y + 2}" width="${width}" height="${rowHeight - 4}" fill="${color}" rx="2"><title>产品${task.jobId} · ${dynamicTime(task.start)}—${dynamicTime(task.end)} · 持续${task.duration}分钟</title></rect>`;
+
             if (width > 30) {
-              svg += `<text x="${x1 + width / 2}" y="${y + rowHeight / 2 + 4}" font-size="9" fill="#fff" text-anchor="middle">R${task.jobId}</text>`;
+              svg += `<text x="${x1 + width / 2}" y="${y + rowHeight / 2 + 4}" font-size="9" fill="#fff" text-anchor="middle">产品${Number(task.jobId)+1}</text>`;
             }
           }
         }
       }
-      
-      svg += '</svg>';
+
+      svg += cursor+'</svg>';
       dynamicGanttSvg.value = svg;
     };
-    
+
     // ============ 播放控制 ============
-    
+
     const dynamicPlay = () => {
-      if (dynamicPlaying.value) return;
-      if (currentGanttData.length === 0) {
-        useFallbackDemoData();
-      }
-      dynamicPlaying.value = true;
-      
-      dynamicPlayInterval = setInterval(() => {
-        dynamicCurrentTime.value += 0.5 * dynamicSpeed.value;
-        
-        if (dynamicCurrentTime.value >= dynamicMaxTime.value) {
-          dynamicCurrentTime.value = dynamicMaxTime.value;
-          dynamicPause();
-          return;
-        }
-        
-        updateStateLocally();
-      }, 100);
+      if(dynamicPlaying.value || !currentGanttData.length || dynamicCurrentTime.value>=dynamicMaxTime.value)return;
+      dynamicPlaying.value=true;lastDynamicFrame=performance.now();
+      const tick=now=>{
+        if(!dynamicPlaying.value)return;
+        dynamicCurrentTime.value=Math.min(dynamicMaxTime.value,dynamicCurrentTime.value+(now-lastDynamicFrame)/1000*dynamicSpeed.value/60);
+        lastDynamicFrame=now;updateStateLocally();
+        if(dynamicCurrentTime.value>=dynamicMaxTime.value){dynamicPause();return;}
+        dynamicPlayInterval=requestAnimationFrame(tick);
+      };
+      dynamicPlayInterval=requestAnimationFrame(tick);
     };
-    
-    const dynamicPause = () => {
-      dynamicPlaying.value = false;
-      if (dynamicPlayInterval) {
-        clearInterval(dynamicPlayInterval);
-        dynamicPlayInterval = null;
-      }
-    };
-    
+    const dynamicPause=()=>{dynamicPlaying.value=false;cancelAnimationFrame(dynamicPlayInterval);dynamicPlayInterval=null;};
+    const completeAssembly=()=>{dynamicPause();dynamicCurrentTime.value=dynamicMaxTime.value;updateStateLocally();};
+    const boardFinished=computed(()=>dynamicJobs.value.length>0 && dynamicCurrentTime.value>=dynamicMaxTime.value);
+    const boardStatus=computed(()=>!dynamicJobs.value.length?'未加载':boardFinished.value?'执行完毕':dynamicPlaying.value?'执行中':dynamicCurrentTime.value>0?'已暂停':'未启动');
+
     const dynamicStop = () => {
       dynamicPause();
       dynamicCurrentTime.value = 0;
       updateStateLocally();
     };
-    
+
     const dynamicStepForward = () => {
       dynamicPause();
       dynamicCurrentTime.value = Math.min(dynamicCurrentTime.value + 5, dynamicMaxTime.value);
       updateStateLocally();
     };
-    
+
     const dynamicStepBack = () => {
       dynamicPause();
       dynamicCurrentTime.value = Math.max(dynamicCurrentTime.value - 5, 0);
       updateStateLocally();
     };
-    
+
     const seekDynamicTime = () => {
       dynamicPause();
       updateStateLocally();
     };
-    
+
     const setDynamicSpeed = () => {
       // 速度由 dynamicSpeed 控制，无需API调用
     };
-    
-    const loadDynamicGantt = async () => {
-      // 从已加载的甘特图数据中选择Episode
-      if (!episodeCount.value || selectedEpisode.value < 1) return;
-      // 暂时不实现多Episode切换，保持当前数据
-    };
-    
+
+    const loadDynamicGantt = async () => {await initDemoData();};
+
     const updateDynamicState = async () => {
       // 此方法保留用于向后兼容，但主要逻辑已在 updateStateLocally 中实现
       updateStateLocally();
     };
-    
+
     // ============ Supply Chain Methods ============
     const loadSupplyChainData = async () => {
       try {
@@ -2248,7 +1979,7 @@ createApp({
           // 提取工序依赖
           processDependency.value = layout.process_dependency || { nodes: [], links: [], criticalPath: [] };
         }
-        
+
         // 加载供应链状态
         const supplyResp = await axios.get(`${apiBase.value}/api/supply-chain/status`, {timeout: 10000});
         if (supplyResp.data.ok) {
@@ -2256,7 +1987,7 @@ createApp({
           supplyChainData.value.suppliers = data.supplier_performance || [];
           supplyChainData.value.inTransitCount = data.summary?.active_deliveries || 0;
           supplyChainData.value.shortageCount = data.summary?.shortage_alerts || 0;
-          
+
           // 计算仓库利用率
           const inv = layoutResp.data.data?.central_warehouse?.inventory || {};
           let totalUsed = 0, totalCap = 0;
@@ -2266,7 +1997,7 @@ createApp({
           });
           supplyChainData.value.warehouseUtil = totalCap > 0 ? Math.round(totalUsed / totalCap * 100) : 0;
         }
-        
+
         // 加载物料流动数据
         const flowResp = await axios.get(`${apiBase.value}/api/material/flow`, {timeout: 10000});
         if (flowResp.data.ok) {
@@ -2274,26 +2005,26 @@ createApp({
           supplyChainData.value.materialFlows = flowData.material_flows || [];
           supplyChainData.value.totalActiveFlows = flowData.total_active_flows || 0;
         }
-        
+
         // 加载缺料预警
         const supplyResp2 = await axios.get(`${apiBase.value}/api/supply-chain/status`, {timeout: 10000});
         if (supplyResp2.data.ok) {
           supplyChainData.value.shortages = supplyResp2.data.data.critical_shortages || [];
         }
-        
+
         // 生成AGV运输动画数据
         generateAGVTransportData();
-        
+
         // 生成物料流动动画
         generateMaterialFlowAnimations();
-        
+
       } catch (e) {
         console.error('Failed to load supply chain data:', e);
         // 使用默认数据
         useDefaultSupplyChainData();
       }
     };
-    
+
     const useDefaultSupplyChainData = () => {
       // 供应商默认数据
       supplyChainLayout.value.parts_factories = [
@@ -2304,13 +2035,13 @@ createApp({
         {id: 4, name: '门体配件供应商', short_name: '门体', position: [-40, 80], color: '#f59e0b', status: 'normal', capacity: 60, current_output: 55, delivery_time: 8, order_queue: 6},
         {id: 5, name: '包装材料供应商', short_name: '包装', position: [-40, -80], color: '#6b7280', status: 'normal', capacity: 200, current_output: 180, delivery_time: 5, order_queue: 20}
       ];
-      
+
       supplyChainLayout.value.warehouse_zones = [
         {id: 'raw_material', name: '原料存储区', position: [-30, -40], color: '#fbbf24'},
         {id: 'parts_buffer', name: '零件缓存区', position: [0, 0], color: '#38bdf8'},
         {id: 'finished_goods', name: '成品暂存区', position: [30, 40], color: '#a3e635'}
       ];
-      
+
       supplyChainLayout.value.assembly_workstations = [
         {id: 0, name: '钣金成型', position: [50, 0], color: '#2563eb'},
         {id: 1, name: '内胆吸塑', position: [100, 0], color: '#7c3aed'},
@@ -2321,7 +2052,7 @@ createApp({
         {id: 6, name: '总装合箱', position: [300, 0], color: '#7c2d12'},
         {id: 7, name: '检测打包', position: [350, 0], color: '#0d9488'}
       ];
-      
+
       processDependency.value = {
         nodes: [
           {id: 0, name: '钣金成型', color: '#2563eb'},
@@ -2345,7 +2076,7 @@ createApp({
         ],
         criticalPath: [0, 2, 3, 5, 6, 7]
       };
-      
+
       supplyChainData.value = {
         suppliers: supplyChainLayout.value.parts_factories.map(s => ({...s, status: s.status === 'warning' ? 'warning' : 'normal'})),
         inTransitCount: 6,
@@ -2355,11 +2086,11 @@ createApp({
         shortages: [],
         totalActiveFlows: 5
       };
-      
+
       generateAGVTransportData();
       generateMaterialFlowAnimations();
     };
-    
+
     const generateAGVTransportData = () => {
       const agvs = [];
       for (let i = 0; i < 4; i++) {
@@ -2377,7 +2108,7 @@ createApp({
       }
       supplyChainAGVs.value = agvs;
     };
-    
+
     const generateMaterialFlowAnimations = () => {
       const flows = [
         {x: -80, y: -60, xStart: -80, xEnd: -30, yStart: -60, yEnd: -40, color: '#4ade80', duration: 3},
@@ -2389,7 +2120,7 @@ createApp({
       ];
       materialFlowAnimations.value = flows;
     };
-    
+
     const onTabActivated = async (tab) => {
       await nextTick();
       if (tab === 'charts' && (makespans.value.length || rewards.value.length)) {
@@ -2398,65 +2129,85 @@ createApp({
       if (tab === 'gantt' && episodeCount.value) {
         loadGantt(true);
       }
-      if (tab === 'dynamic') initDynamicView();
+      if (tab === 'dashboard') {loadSavedPlans();if(result.value?.example_id&&ganttData.value.length)initDynamicView();}
       if (tab === 'materials') loadReadinessIntegration();
     };
 
     const switchTab = (tab) => {
       if (!validTabs.includes(tab)) return;
-      activeTab.value = tab;
+      activeTab.value = ['dynamic','gantt'].includes(tab)?'dashboard':tab;
     };
 
-    const onTabMessage = (event) => {
-      if (event.origin !== window.location.origin || event.source !== window.parent) return;
-      if (['masa-qmix-example','masa-qmix-history'].includes(event.data?.type)) {
-        const example = event.data.record || event.data.example, data = example?.assembly;
+    const savedPlans=ref([]), savedPlanId=ref(''), plansLoading=ref(false);
+    const loadSavedPlans=async()=>{plansLoading.value=true;try{const {data}=await axios.get('/api/operations-tools/data-center/assembly');savedPlans.value=(data.records || []).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));}catch(e){error.value='保存计划读取失败，请刷新';}finally{plansLoading.value=false;}};
+    const selectSavedPlan=async()=>{plansLoading.value=true;try{const {data}=await axios.get('/api/operations-tools/data-center/assembly/'+encodeURIComponent(savedPlanId.value));applySavedRecord(data);if(embedMode.value)window.parent.postMessage({type:'masa-qmix-selected-plan',id:data.id},window.location.origin);}catch(e){error.value='计划加载失败，请重试';}finally{plansLoading.value=false;}};
+    const applySavedRecord=(example)=>{
+        const data=example?.assembly;
         if (!example?.id) return;
+        savedPlanId.value=example.id;
+        if(selectedExample?.id===example.id && selectedExample?.version===example.version)return;
+        savedResultId.value='';savedResultNote.value='';
+        if(example.payload?.input){Object.assign(form,Object.fromEntries(Object.entries(example.payload.input).filter(([key,value])=>key in form&&value!=null)));planName.value=example.name;}
         if (!data?.rows) {
           const evaluation=example.payload?.evaluation;if(!evaluation)return;
           result.value={...evaluation,example_id:example.id,example_name:example.name,algorithm:example.algorithm,is_qmix:true};selectedExample=example;dynamicStop();currentGanttData=[];dynamicWorkstations.value=[];dynamicJobs.value=[];dynamicGanttSvg.value='';
           makespans.value=evaluation.makespans || [];rewards.value=evaluation.rewards || [];ganttData.value=[];episodeCount.value=0;ganttSvg.value='';ganttError.value='该历史结果仅含评估指标，无排程甘特';applyExampleMaterials(example);return;
         }
         if (result.value?.example_id === example.id && result.value?.version === data.version) return;
-        result.value = {example_id:example.id, example_name:example.name, algorithm:data.algorithm, version:data.version, n_agents:data.units, model_num:data.mode==='saved_qmix' ? 'QMIX历史' : '规则排程', is_qmix:data.mode==='saved_qmix', evaluate_epoch:1};
+        result.value = {...(example.payload?.evaluation || {}),shared_order:!!example.payload?.shared_program_id,example_id:example.id, example_name:example.name, algorithm:data.algorithm, version:data.version, n_agents:data.units, model_num:data.mode==='saved_qmix' ? 'QMIX历史' : '规则排程', is_qmix:data.mode==='saved_qmix', evaluate_epoch:1};
         ganttData.value = example.payload?.episodes || [data.rows]; episodeCount.value = ganttData.value.length; selectedEpisode.value = example.selected_episode || 1;
-        makespans.value = ganttData.value.map(rows=>Math.max(...rows.map(r=>Number(r[0])+Number(r[1])))); rewards.value = example.payload?.evaluation?.rewards || [];
-        selectedExample = example; applyExampleMaterials(example);
-        dynamicStop(); currentGanttData = []; dynamicWorkstations.value = []; dynamicJobs.value=[];dynamicGanttSvg.value='';
-        if (activeTab.value === 'dynamic') initDemoData();
+        makespans.value = ganttData.value.map(rows=>Math.max(...rows.map(r=>Number(r[0])+Number(r[1])))-Math.min(...rows.map(r=>Number(r[0])))); rewards.value = example.payload?.evaluation?.rewards || [];
+        planOrigin.value = BT.originOf(example.payload || example); dynamicOrigin.value = planOrigin.value; selectedExample = example; applyExampleMaterials(example);
+        dynamicOrigin.value = planOrigin.value; dynamicStop(); currentGanttData = []; dynamicWorkstations.value = []; dynamicJobs.value=[];dynamicGanttSvg.value='';
+        if (activeTab.value === 'dashboard') initDemoData();
         ganttError.value = ''; nextTick(() => loadGantt(true));
         return;
+    };
+    const onTabMessage = (event) => {
+      if (event.origin !== window.location.origin || event.source !== window.parent) return;
+      if(event.data?.type==='masa-order-context'){orderBound.value=!!event.data.bound;return;}
+      if (['masa-qmix-example','masa-qmix-history'].includes(event.data?.type)) {
+        applySavedRecord(event.data.record || event.data.example);return;
       }
       if (!event.data || event.data.type !== 'masa-qmix-tab') return;
       switchTab(event.data.tab);
     };
 
     // ============ Lifecycle ============
-    let timer;
+    let timer, factoryTimer;
     onMounted(() => {
+      fetch("/api/order-flow").then(r=>r.json()).then(p=>{if(p.origin_at && !selectedExample){planOrigin.value=BT.originOf(p);dynamicOrigin.value=planOrigin.value;}}).catch(()=>{});
+      loadNativeContract();
       updateTime();
       timer = setInterval(updateTime, 1000);
       loadFactoryData();
-      setInterval(loadFactoryData, 10000);
+      factoryTimer=setInterval(loadFactoryData, 10000);
       window.addEventListener('message', onTabMessage);
       onTabActivated(activeTab.value);
       if (embedMode.value) loadReadinessIntegration();
+      loadDrawings();
     });
-    
+
     onUnmounted(() => {
       if (timer) clearInterval(timer);
+      clearInterval(factoryTimer);dynamicPause();
       window.removeEventListener('message', onTabMessage);
     });
-    
+
     // Watch tab changes（非 embed 模式下侧栏点击也会触发）
     watch(activeTab, (newTab) => {
       onTabActivated(newTab);
     });
-    
+
     return {
-      embedMode, readinessData, supplySummary, purchasedPartsCatalog, supplyInTransit,
+      nativeContract,planName,savedResultId,savedResultNote,resultHasSchedule,openDataCenter,openSavedDashboard,
+      savedPlans,savedPlanId,plansLoading,loadSavedPlans,selectSavedPlan,boardStatus,boardFinished,completeAssembly,
+      planTime, dynamicTime, embedMode, readinessData, supplySummary, purchasedPartsCatalog, supplyInTransit,
       selfMadePartsOverview, purchasedPartsOverview, displayMaterialStats,
-      loadReadinessIntegration, apiBase, form, loading, error, result, modelOptions, isValid, onAgentsChange, submit,
+      inboundSelfMade, inboundPurchased, addInbound, removeInbound,
+      drawingName, drawingFiles, drawingSrc, drawingOpen, drawingUploading, drawingFileInput,
+      drawingUrl, drawingLabel, selectDrawing, triggerAddDrawing, onDrawingFileSelected,
+      loadReadinessIntegration, apiBase, form, loading, error, result, modelOptions, isValid, qmixCapable, scheduleAlgoHint, onAgentsChange, submit,
       makespans, rewards, episodeCount, selectedEpisode, loadGantt,
       makespanCanvas, rewardCanvas, fmt, ganttSvg, ganttLegend, ganttError,
       activeTab, currentTime, connectionStatus,
@@ -2468,7 +2219,7 @@ createApp({
       dynamicLoading, dynamicPlaying, dynamicSpeed, dynamicCurrentTime, dynamicMaxTime,
       dynamicProgress, dynamicWorkstations, dynamicJobs, dynamicGanttSvg,
       processFlow, processDefinitions, jobTrails, currentProcessId, completedProcessIds,
-      completedJobCount, processingJobCount, waitingJobCount, completionRate,
+      orderBound, completedJobCount, processingJobCount, waitingJobCount, completionRate,
       workstationUtilization, busyWorkstationCount, throughput, avgJobProgress,
       getJobColor, getStatusColor, getStatusText, getProcessName, getProcessStandardTime,
       initDynamicView, initDemoData, loadDynamicGantt, updateDynamicState,

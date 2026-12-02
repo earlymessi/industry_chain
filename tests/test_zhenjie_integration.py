@@ -47,6 +47,25 @@ def test_vrp_run_does_not_hit_production_solver(web):
     assert web.get("/logistics-vrp/api/status").json()["status"] == "idle"
 
 
+def test_new_order_plan_does_not_reuse_unrelated_vehicle_cache(web,monkeypatch):
+    from metaforge.services import order_flow
+    monkeypatch.setattr(order_flow,'current',lambda:dict(_id='new-plan',status='ready'))
+    response=web.get('/logistics-vrp/api/results')
+    assert response.status_code==200
+    assert response.json()=={'status':'empty','data':None}
+    assert web.get('/logistics-vrp/api/artifact/representative_pareto_front.png').status_code==404
+
+
+def test_vehicle_results_read_the_active_plans_frozen_snapshot(web,monkeypatch,tmp_path):
+    from metaforge.services import order_flow
+    from metaforge.operations import history
+    from zhenjie import app as module
+    monkeypatch.setattr(order_flow,'current',lambda:dict(_id='active-plan',status='ready',native_delivery_history_id='native-1',delivery_override='sha'))
+    monkeypatch.setattr(history,'delivery_dataset',lambda key:tmp_path/key)
+    monkeypatch.setattr(module,'_load_existing_results',lambda root=None:{'source':root})
+    assert web.get('/logistics-vrp/api/results').json()['data']['source']==str(tmp_path/'native-1'/'zhenjie')
+
+
 @pytest.mark.parametrize("filename", ["representative_pareto_front.png", "best_stage2_routes_map.html"])
 def test_artifacts_support_preview_and_download(web, filename):
     response = web.get(f"/logistics-vrp/api/artifact/{filename}")

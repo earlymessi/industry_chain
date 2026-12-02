@@ -39,6 +39,40 @@ def test_native_assembly_preserves_each_calculation_and_all_episodes(tmp_path,mo
  assert metrics['result_kind']=='metrics' and not metrics['compatible']
 
 
+def test_assembly_calculation_saves_named_input_and_absolute_origin_for_the_same_record(tmp_path,monkeypatch):
+ monkeypatch.setattr(history,'DIRECTORY',tmp_path)
+ rows=assembly_source('example:chain-demo-normal',None)['rows']
+ context={'plan_name':'组装排程A','origin_at':'2026-11-27T08:00:00+08:00','scene_mode':'assembly','n_agents':5,'model_num':'5','evaluate_epoch':2}
+ saved=history.archive_assembly({'n_agents':5,'gantt':[rows],'makespans':[100]},context=context)
+ record=history.read_record('assembly',saved['id'])
+ assert record['name']=='组装排程A'
+ assert record['payload']['origin_at']=='2026-11-27T00:00:00+00:00'
+ assert record['payload']['input']['evaluate_epoch']==2
+ assert record['payload']['input']['model_num']=='5'
+ assert history.records('assembly')[0]['id']==saved['id']
+ assert history.assembly_result(saved['id'])['rows']==rows
+ context['plan_name']='组装排程B'
+ second=history.archive_assembly({'n_agents':5,'gantt':[rows]},context=context)
+ assert second['id']!=saved['id'] and history.read_record('assembly',saved['id'])['name']=='组装排程A'
+
+
+def test_compatible_four_column_result_retains_inferred_process_ids_for_dashboard(tmp_path,monkeypatch):
+ monkeypatch.setattr(history,'DIRECTORY',tmp_path)
+ rows=assembly_source('example:chain-demo-normal',None)['rows']
+ saved=history.archive_assembly({'n_agents':5,'gantt':[[r[:4] for r in rows]]})
+ assert saved['compatible']
+ normalized=history.assembly_result(saved['id'])['rows']
+ assert all(len(row)==5 for row in normalized)
+ assert [r[:4] for r in normalized]==[r[:4] for r in rows]
+ documents=Collection([doc(k) for k in IDS])
+ app=FastAPI();app.include_router(create_router(OperationsService(MemoryStore(),clock=lambda:NOW),documents,Collection(doc(IDS[0])['machines']),Collection([])))
+ with TestClient(app) as client:
+  catalog=client.get('/api/operations-tools/data-center/assembly').json()['records']
+  detail=client.get('/api/operations-tools/data-center/assembly/'+catalog[0]['id']).json()
+  assert catalog[0]['id']==saved['id']==detail['id']
+  assert detail['assembly']['rows']==normalized and detail['compatible']
+
+
 def test_test1_test2_test3_have_distinct_real_plan_spans_and_consistent_names():
  for module in ('production','assembly','delivery'):
   rows=[r for r in history.records(module) if r.get('test_case')]

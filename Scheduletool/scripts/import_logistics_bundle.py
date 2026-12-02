@@ -73,6 +73,12 @@ def _import_collection(
 ) -> int:
     coll = db.get_collection(coll_name)
     cleaned = [_strip_object_id(d) for d in docs]
+    if coll_name == 'orderinfo':
+        from metaforge.services.order_dates import migrate_window
+        # Original sample bundle follows the same fixed origin as the Excel importer.
+        for doc in cleaned:
+            start, end = migrate_window(doc, '2025-01-01T00:00+08:00')
+            doc.update(order_time_start=start, order_time_end=end, delivery_time_type='datetime')
 
     if replace:
         coll.delete_many({})

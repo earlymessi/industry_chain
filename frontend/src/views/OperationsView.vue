@@ -6,11 +6,12 @@
       </div>
       <div class="header-actions">
         <div class="clock"><b>{{ clockTime }}</b><small>北京时间</small></div>
-        <el-button type="primary" plain @click="chainOpen = true">计划配置</el-button>
+        <el-button type="primary" :loading="loadingMaster" @click="openOrderPlan">加载订单计划</el-button>
+        <el-button v-if="!sharedFlow" type="primary" plain @click="chainOpen = true">计划配置</el-button>
         <el-dropdown trigger="click" @command="handleMenu">
           <el-button aria-label="更多操作">更多<el-icon class="menu-arrow"><ArrowDown /></el-icon></el-button>
           <template #dropdown><el-dropdown-menu>
-            <el-dropdown-item command="source">生产来源</el-dropdown-item>
+            <el-dropdown-item v-if="!sharedFlow" command="source">生产来源</el-dropdown-item>
             <el-dropdown-item command="reload" :disabled="!instance || !online || store.busy">重开案例</el-dropdown-item>
             <el-dropdown-item command="history">运行记录</el-dropdown-item>
             <el-dropdown-item command="refresh" divided>刷新状态</el-dropdown-item>
@@ -20,13 +21,13 @@
     </header>
     <el-alert v-if="store.error" :title="String(store.error)" type="error" :closable="false" show-icon class="notice" />
     <el-alert v-if="!online && store.payload" title="状态待同步，请连接恢复后操作。" type="warning" :closable="false" show-icon class="notice" />
-    <div v-if="instance && store.productionSource?.has_updates" class="source-bar"><span>生产计划有更新</span><el-button link type="primary" @click="previewLinkedSource">查看并同步</el-button></div>
+    <div v-if="instance && store.productionSource?.has_updates" class="source-bar"><span>订单计划有更新，可重新加载订单计划</span><el-button v-if="!sharedFlow" link type="primary" @click="previewLinkedSource()">更新运行计划</el-button></div>
     <div v-if="legacyBaseline" class="legacy-notice"><span>当前案例需关联原系统计划。</span><el-button type="primary" size="small" @click="manageOpen = true">选择计划</el-button></div>
 
     <section class="stage-flow" aria-label="产业链环节">
-      <button v-for="s in stages" :key="s.id" class="stage-card" :class="{ active: stage === s.id, attention: s.issues > 0 }" :disabled="instance?.plan.coverage?.[s.id] === 'unbound'" :style="{ '--stage-color': s.color }" :aria-pressed="stage === s.id" @click="selectStage(s.id)">
+      <button v-for="s in stages" :key="s.id" class="stage-card" :class="{ active: stage === s.id, attention: s.issues > 0 }" :disabled="!masterPlan && instance?.plan.coverage?.[s.id] === 'unbound'" :style="{ '--stage-color': s.color }" :aria-pressed="stage === s.id" @click="selectStage(s.id)">
         <div class="stage-title"><span class="stage-icon"><component :is="s.icon" /></span><b>{{ s.name }}</b><el-tag v-if="s.issues" type="warning" size="small">{{ s.issues }} 待处理</el-tag></div>
-        <div class="stage-bottom"><span>{{ instance?.plan.coverage?.[s.id] === 'unbound' ? '未接入' : instance?.plan.coverage?.[s.id] === 'not_provided' ? '缺少BOM' : instance ? `${s.done}/${s.total} ${s.id === 'material' ? '供给确认' : '完成'}` : '待启用' }}</span><span v-if="instance && !['unbound', 'not_provided'].includes(instance.plan.coverage?.[s.id])">{{ s.running }} {{ s.id === 'material' ? '批待确认' : '执行中' }}</span></div>
+        <div class="stage-bottom"><span>{{ masterPlan ? masterStageStatus(s.id) : instance?.plan.coverage?.[s.id] === 'unbound' ? '未接入' : instance?.plan.coverage?.[s.id] === 'not_provided' ? '缺少BOM' : instance ? `${s.done}/${s.total} ${s.id === 'material' ? '供给确认' : '完成'}` : '待启用' }}</span><span v-if="instance && !['unbound', 'not_provided'].includes(instance.plan.coverage?.[s.id])">{{ s.running }} {{ s.id === 'material' ? '批待确认' : '执行中' }}</span></div>
       </button>
     </section>
 
@@ -34,10 +35,11 @@
       <main class="plan-area">
         <section class="surface plan-panel">
           <div class="panel-heading"><div class="heading-inline"><h2>{{ stage === 'all' ? '全链路计划' : `${stageNames[stage]}计划` }}</h2><button v-if="stage !== 'all'" class="text-button" @click="stage = 'all'">查看全链路</button></div>
-            <div class="grain-switch" aria-label="计划时间粒度"><button v-for="g in grains" :key="g.hours" :class="{ active: hours === g.hours }" :aria-pressed="hours === g.hours" @click="hours = g.hours">{{ g.label }}</button></div>
+            <div v-if="!masterPlan" class="grain-switch" aria-label="计划时间粒度"><button v-for="g in grains" :key="g.hours" :class="{ active: hours === g.hours }" :aria-pressed="hours === g.hours" @click="hours = g.hours">{{ g.label }}</button></div>
           </div>
-          <template v-if="!instance">
-            <div class="start-plan"><div class="start-icon"><Calendar /></div><h3>选择计划，开始运维</h3><el-button type="primary" size="large" :disabled="!online" @click="chainOpen = true">配置产业链计划</el-button><button class="text-button" :disabled="!online" @click="openProductionSource">仅接入生产计划</button></div>
+          <template v-if="masterPlan"><OrderMasterTimeline :plan="masterPlan" :stage="stage" /></template>
+          <template v-else-if="!instance">
+            <div v-if="sharedFlow" class="start-plan"><h3>加载订单总计划，查看各环节时间</h3><p>从右上角选择已计算的订单计划</p></div><div v-else class="start-plan"><div class="start-icon"><Calendar /></div><h3>选择计划，开始运维</h3><el-button type="primary" size="large" :disabled="!online" @click="chainOpen = true">配置产业链计划</el-button><button class="text-button" :disabled="!online" @click="openProductionSource">仅接入生产计划</button></div>
           </template>
           <template v-else>
             <div class="plan-strip"><span>{{ rangeLabel }}<em>{{ hours === 4 ? '工序级' : hours === 24 ? '当日工序' : hours === 168 ? '按日刻度' : '按周刻度' }}</em></span><span>完成 <b>{{ completed }}/{{ instance.tasks.length }}</b><i>·</i>{{ instance.plan.scope === 'production' ? '工单完工' : '交付' }} <b>{{ delivered }}/{{ businessOrders.length }}</b><i>·</i><span v-if="currentCommitments.unknownDue">未设交期 <b>{{ currentCommitments.unknownDue }} 单</b></span><span v-else>预计延期 <b :class="{ warning: currentCommitments.unknownCompletion || currentCommitments.delaySeconds > 0 }">{{ currentCommitments.unknownCompletion ? '完工待评估' : `${minutes(currentCommitments.delaySeconds)} 分` }}</b></span></span></div>
@@ -48,9 +50,9 @@
               <el-table :data="windowSupplies" size="small" empty-text="此时间范围没有到货计划"><el-table-column prop="name" label="供给批次" min-width="170" /><el-table-column prop="quantity" label="数量" width="70" /><el-table-column label="供给节点时间" width="140"><template #default="{ row }">{{ fmt(row.available_at, true) }}</template></el-table-column><el-table-column label="状态" width="90"><template #default="{ row }"><el-tag size="small" :type="instance.received_supplies.includes(row.id) ? 'success' : 'info'">{{ instance.received_supplies.includes(row.id) ? (row.role === 'supplier_ready' ? '已备货' : '已收到') : (row.role === 'supplier_ready' ? '待备货' : '待到货') }}</el-tag></template></el-table-column><el-table-column label="运维" width="100"><template #default="{ row }"><el-button link type="primary" :disabled="instance.received_supplies.includes(row.id)" @click="openEvent('supply_delay', row.id, 'material')">{{ row.role === 'supplier_ready' ? '调整备货' : '调整到货' }}</el-button></template></el-table-column></el-table>
             </template>
             <el-table v-else :data="visibleTasks" size="small" max-height="440" empty-text="此时间范围没有已排任务">
-              <el-table-column label="任务" min-width="190"><template #default="{ row }"><b>{{ row.name }}</b><div class="muted">{{ row.order_id }} · {{ kinds[row.kind] }}</div></template></el-table-column>
+              <el-table-column label="任务" min-width="190"><template #default="{ row }"><b>{{ row.name }}</b><div class="muted">{{ row.order_name }} · {{ kinds[row.kind] }}</div></template></el-table-column>
               <el-table-column label="资源" width="125"><template #default="{ row }">{{ resourceName(row.resource_id) || '—' }}</template></el-table-column>
-              <el-table-column label="计划时间" min-width="145"><template #default="{ row }">{{ fmt(row.start_at, hours >= 168) }}—{{ fmt(row.end_at, hours >= 168) }}</template></el-table-column>
+              <el-table-column label="计划起止" min-width="145"><template #default="{ row }"><div style="white-space:nowrap">{{ fmt(row.start_at) }}</div><div style="white-space:nowrap">{{ fmt(row.end_at) }}</div></template></el-table-column>
               <el-table-column label="运行状态" min-width="130"><template #default="{ row }"><el-tag size="small" :type="statusTone(row)">{{ statusName(row) }}</el-tag><div v-if="row.blocked_reason" class="blocked-reason" :title="row.blocked_reason">{{ row.blocked_reason }}</div></template></el-table-column>
               <el-table-column label="运维" width="95"><template #default="{ row }"><el-button link type="primary" :disabled="row.status === 'completed'" @click="openTaskEvent(row)">调整</el-button></template></el-table-column>
             </el-table>
@@ -61,14 +63,14 @@
                 <el-table-column v-if="stage === 'all' || stage === 'material'" label="到货" width="65"><template #default="{ row }">{{ row.hasPlan ? row.supplyCount : '—' }}</template></el-table-column>
                 <el-table-column v-if="stage === 'all' || stage === 'assembly'" label="组装" width="65"><template #default="{ row }">{{ row.hasPlan ? row.assembly : '—' }}</template></el-table-column>
                 <el-table-column v-if="stage === 'all' || stage === 'delivery'" label="配送" width="65"><template #default="{ row }">{{ row.hasPlan ? row.delivery : '—' }}</template></el-table-column>
-                <el-table-column v-if="stage !== 'material'" label="计划占用" min-width="100"><template #default="{ row }">{{ row.hasPlan && row.loadHours != null ? `${row.loadHours.toFixed(1)} 小时` : '—' }}</template></el-table-column>
+                <el-table-column v-if="stage !== 'material'" label="计划占用" min-width="100"><template #default="{ row }">{{ row.hasPlan && row.loadHours != null ? `${$minutes(row.loadHours)} 分钟` : '—' }}</template></el-table-column>
                 <el-table-column label="状态" min-width="150"><template #default="{ row }"><span class="muted">{{ !row.hasPlan ? '未导入后续计划' : row.calendarHours == null && stage !== 'material' ? '需补充资源日历' : '查看计划明细 →' }}</span></template></el-table-column>
               </el-table><div class="plan-footnote">{{ hours === 672 ? '四周为能力汇总' : '点击日期查看任务' }}</div>
             </el-collapse-item></el-collapse>
           </template>
         </section>
 
-        <section v-if="instance" class="surface resource-panel">
+        <section v-if="instance && !masterPlan" class="surface resource-panel">
           <div class="panel-heading resource-heading"><h2>{{ stage === 'material' ? '库存' : '资源' }} <small>{{ stage === 'material' ? Object.keys(instance.inventory).length : visibleResources.length }}</small></h2><button class="text-button" :aria-expanded="resourcesExpanded" @click="resourcesExpanded = !resourcesExpanded">{{ resourcesExpanded ? '收起' : '展开' }}</button></div>
           <div v-if="!resourcesExpanded && unavailableResources.length && stage !== 'material'" class="fault-shortcuts"><button v-for="r in unavailableResources" :key="r.id" @click="openEvent('resource_recovered', r.id)">{{ r.name }} · 确认恢复 →</button></div>
           <template v-if="resourcesExpanded">
@@ -121,7 +123,7 @@
           <div v-if="hasCurrentAdjustment && (jobResult || jobRunning)" class="plan-action"><el-button class="full" :loading="jobRunning" @click="adjustOpen = true">{{ jobRunning ? '计算中，查看进度' : '查看调整方案' }}</el-button></div>
 
         </template>
-        <div v-else class="operations-placeholder"><Tools /><h3>启用计划后可操作</h3></div>
+        <div v-else class="operations-placeholder"><Tools /><h3>{{masterPlan ? masterPlan.execution_ready ? '加载订单计划后可运维' : '子系统排程完成后可运维' : '启用计划后可操作'}}</h3></div>
       </aside>
     </div>
 
@@ -133,7 +135,7 @@
       <template v-if="jobResult">
         <div class="candidate-grid"><button v-for="(c, index) in jobResult.candidates" :key="c.id" class="candidate" :class="{ selected: selected?.id === c.id }" @click="selectedId = c.id"><span>{{ index === 0 ? '推荐方案' : `方案 ${index + 1}` }}<el-tag type="success" size="small">校验通过</el-tag></span><small class="candidate-caption">{{ commitmentSummary(c.metrics).unknownDue ? '预计完成' : '预计延期' }}</small><strong :class="{ 'completion-time': commitmentSummary(c.metrics).unknownDue }">{{ candidateHeadline(c.metrics) }}<small v-if="!commitmentSummary(c.metrics).unknownDue && !commitmentSummary(c.metrics).unknownCompletion">分钟</small></strong><p>{{ c.metrics.changed_tasks }} 项调整<span v-if="commitmentSummary(c.metrics).unknownDue"> · {{ commitmentSummary(c.metrics).unknownDue }} 单未设交期</span></p></button></div>
         <el-empty v-if="!jobResult.candidates.length" :description="jobResult.scope?.capacity_request ? '影响超过7天，需补充资源与远期计划。' : instance?.status === 'idle' ? '任务已全部完成，无需调整。' : '当前没有可行方案，请检查资源、物料和恢复时间。'" />
-        <template v-if="selected"><div class="adjust-summary"><span>原安排 <b>{{ delayLabel(jobResult.baseline?.metrics) }}</b></span><span>调整后 <b>{{ delayLabel(selected.metrics) }}</b></span><span>覆盖未来 {{ selected.scope.hours }} 小时</span></div>
+        <template v-if="selected"><div class="adjust-summary"><span>原安排 <b>{{ delayLabel(jobResult.baseline?.metrics) }}</b></span><span>调整后 <b>{{ delayLabel(selected.metrics) }}</b></span><span>覆盖未来 {{ $minutes(selected.scope.hours) }} 分钟</span></div>
           <el-alert v-if="selectedCommitments.unknownDue" :title="`${selectedCommitments.unknownDue} 单未设承诺交期，暂不能判断是否延期；预计完成时间见下方。`" type="info" :closable="false" show-icon class="notice" />
           <el-collapse class="delivery-assessment"><el-collapse-item :title="selectedCommitments.unknownDue ? '查看预计完成 / 设置交期' : '查看交付时间'"><el-table :data="selected.metrics.orders || []" size="small" max-height="230"><el-table-column prop="name" label="订单" min-width="140" /><el-table-column label="预计完成" min-width="145"><template #default="{ row }">{{ fmt(row.completion_at, true) }}</template></el-table-column><el-table-column label="承诺交期" min-width="145"><template #default="{ row }">{{ row.due_at == null ? '未设置' : fmt(row.due_at, true) }}</template></el-table-column><el-table-column label="延期" width="120"><template #default="{ row }">{{ row.due_at == null ? '无法判断' : row.completion_at == null ? '完工待评估' : `${minutes(row.delay_seconds)} 分` }}</template></el-table-column><el-table-column width="90"><template #default="{ row }"><el-button link type="primary" @click="adjustOpen = false; openEvent('order_change', row.order_id, 'order')">设置交期</el-button></template></el-table-column></el-table></el-collapse-item></el-collapse>
           <el-alert v-if="selected.assumptions.length" title="部分安排依赖预计复机，实际开工仍需确认恢复。" type="warning" :closable="false" show-icon />
@@ -149,6 +151,11 @@
     <el-drawer v-model="historyOpen" title="运行记录" size="min(850px, 96vw)"><el-tabs><el-tab-pane label="变化与执行"><el-table :data="store.history.events" size="small"><el-table-column label="时间" width="145"><template #default="{ row }">{{ fmt(row.occurred_at ?? row.at, true) }}</template></el-table-column><el-table-column label="事件" min-width="130"><template #default="{ row }">{{ eventLabel(row.type) }}</template></el-table-column><el-table-column prop="target_id" label="对象" width="140" /><el-table-column label="备注" min-width="160"><template #default="{ row }">{{ row.reason || '—' }}</template></el-table-column></el-table></el-tab-pane><el-tab-pane label="方案计算记录"><el-table :data="store.history.adjustments" size="small"><el-table-column label="时间" width="160"><template #default="{ row }">{{ fmt(row.created_at, true) }}</template></el-table-column><el-table-column label="状态" width="100"><template #default="{ row }">{{ { queued: '排队中', running: '计算中', done: row.applied_at ? '已应用' : '已计算', failed: '失败' }[row.status] }}</template></el-table-column><el-table-column label="来源" width="110"><template #default="{row}">{{row.trigger?.kind === 'event' ? `运维变化 #${row.trigger.event_seq}` : '基线评估'}}</template></el-table-column><el-table-column label="操作"><template #default="{ row }"><el-button link type="primary" @click="store.watchAdjustment(row.id, {history:true}); selectedId = ''; historyOpen = false; adjustOpen = true">查看记录</el-button></template></el-table-column></el-table></el-tab-pane><el-tab-pane label="往轮案例"><el-table :data="store.archives" size="small"><el-table-column prop="name" label="案例" /><el-table-column label="归档时间"><template #default="{row}">{{ fmt(row.archived_at, true) }}</template></el-table-column><el-table-column label="完成"><template #default="{row}">{{row.completed}}/{{row.tasks}}</template></el-table-column><el-table-column prop="reason" label="说明" /><el-table-column label="记录"><template #default="{row}"><el-button link type="primary" @click="viewArchive(row)">查看上一轮</el-button></template></el-table-column></el-table></el-tab-pane></el-tabs></el-drawer>
     <el-drawer v-model="bucketOpen" :title="bucketTitle" size="min(900px, 96vw)"><el-table :data="bucketTasks" size="small" empty-text="该时段没有已导入任务"><el-table-column prop="name" label="任务" min-width="180" /><el-table-column prop="resource_id" label="资源" width="80" /><el-table-column label="开始" min-width="145"><template #default="{ row }">{{ fmt(row.start_at, true) }}</template></el-table-column><el-table-column label="结束" min-width="145"><template #default="{ row }">{{ fmt(row.end_at, true) }}</template></el-table-column><el-table-column label="操作" width="100"><template #default="{ row }"><el-button link type="primary" :disabled="row.status === 'completed'" @click="bucketOpen = false; openTaskEvent(row)">调整参数</el-button></template></el-table-column></el-table><p v-if="bucketSupplyCount" class="muted">本时段另有 {{ bucketSupplyCount }} 批到货，可在物料环节调整。</p></el-drawer>
 
+    <el-dialog v-model="masterOpen" title="加载订单计划" width="min(640px,94vw)">
+      <el-select v-model="masterSelected" filterable placeholder="选择订单调度总计划" style="width:100%" :disabled="loadingMaster" :loading="readingMaster" @change="previewMasterPlan"><el-option v-for="p in masterChoices" :key="p.id" :value="p.id" :label="`${p.name} · ${p.units}台`" /></el-select>
+      <p class="muted" v-if="masterPreview">{{masterPreview.units}}台 · 总窗口及已排程环节；未排程环节显示待排程。</p>
+      <template #footer><el-button @click="masterOpen=false">取消</el-button><el-button type="primary" :loading="loadingMaster" :disabled="readingMaster || !masterPreview" @click="loadOrderPlan">加载</el-button></template>
+    </el-dialog>
     <el-dialog v-model="archiveOpen" title="往轮执行记录" width="min(850px, 94vw)"><el-table :data="archiveEvents" size="small" max-height="480"><el-table-column label="时间"><template #default="{row}">{{ fmt(row.occurred_at ?? row.at, true) }}</template></el-table-column><el-table-column label="事件"><template #default="{row}">{{eventLabel(row.type)}}</template></el-table-column><el-table-column prop="target_id" label="对象" /><el-table-column prop="reason" label="备注" /></el-table></el-dialog>
     <ChainPlanDialog v-model="chainOpen" :example-case="String(route.query.example || '')" :history-record="String(route.query.history_record || '')" :history-module="String(route.query.history_module || '')" />
     <el-dialog v-model="manageOpen" :title="planSource === 'production' ? '生产计划同步' : '计划设置'" width="min(700px, 94vw)">
@@ -174,18 +181,26 @@
 
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { dateTime } from '../utils/businessTime'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Calendar, Connection, ArrowDown, SetUp, Box, Van, Tools } from '@element-plus/icons-vue'
 import { useOperationsStore } from '../stores/useOperationsStore'
 import { api } from '../api/client'
 import OperationsTimeline from '../components/operations/OperationsTimeline.vue'
+import OrderMasterTimeline from '../components/operations/OrderMasterTimeline.vue'
 import { liveTimelineWindow } from '../utils/timelineNavigation'
 import { useRoute } from 'vue-router'
 import ChainPlanDialog from '../components/operations/ChainPlanDialog.vue'
 import { hasPendingOperationsChange, isCurrentOperationsAdjustment, aggregatePlan, commitmentSummary, inStage, planRows, planWindow, visiblePlanRows } from '../utils/operationsPlan'
 
+const sharedFlow=ref(false)
+const masterPlan=ref(null),masterOpen=ref(false),masterChoices=ref([]),masterSelected=ref(''),masterPreview=ref(null),readingMaster=ref(false),loadingMaster=ref(false)
+async function previewMasterPlan(){const id=masterSelected.value;masterPreview.value=null;if(!id)return;readingMaster.value=true;try{const data=(await api.get(`/api/order-flow/master-plans/${encodeURIComponent(id)}`)).data;if(masterSelected.value===id)masterPreview.value=data}catch(e){fail(e)}finally{if(masterSelected.value===id)readingMaster.value=false}}
+async function openOrderPlan(){masterOpen.value=true;readingMaster.value=true;try{const data=(await api.get('/api/order-flow/master-plans')).data;masterChoices.value=data.plans;masterSelected.value=masterPlan.value?.id || data.selected_id || data.plans[0]?.id || '';await previewMasterPlan()}catch(e){fail(e)}finally{readingMaster.value=false}}
+async function loadOrderPlan(){if(!masterPreview.value)return;loadingMaster.value=true;try{const plan=(await api.get(`/api/order-flow/master-plans/${encodeURIComponent(masterPreview.value.id)}`)).data;masterPreview.value=plan;const running=store.instance;if(plan.execution_ready && (!running || running.plan.shared_program_id!==plan.id || running.plan.shared_revision!==plan.revision)){await api.post('/api/order-flow/execution',{program_id:plan.id,program_revision:plan.revision,replace:!!running});await store.refresh()}masterPlan.value=plan;sharedFlow.value=true;stage.value='all';masterOpen.value=false;ElMessage.success('订单总计划已加载')}catch(e){fail(e)}finally{loadingMaster.value=false}}
+function masterStageStatus(stage){const rows=masterPlan.value.batches.flatMap(b=>b.rows.filter(r=>r.stage===stage));return `已排程 ${rows.filter(r=>r.status==='scheduled').length}/${rows.length}`}
 const store = useOperationsStore()
-const instance = computed(() => store.instance)
+const instance = computed(() => masterPlan.value && (store.instance?.plan.shared_program_id!==masterPlan.value.id || store.instance?.plan.shared_revision!==masterPlan.value.revision) ? null : store.instance)
 const legacyBaseline = computed(() => instance.value?.plan.id === 'REFRIGERATOR-STANDARD-v1')
 const businessOrders = computed(() => instance.value?.plan.orders.filter((o) => o.role !== 'component') || [])
 const online = computed(() => store.connected && ['online', 'follower'].includes(store.payload?.health?.status))
@@ -194,7 +209,7 @@ const resourcesExpanded = ref(false)
 const stageNames = { production: '生产', material: '物料', assembly: '组装', delivery: '配送' }
 const domains = { ...stageNames, order: '订单承诺' }
 const kinds = { transport: '入厂运输', production: '生产', assembly: '组装', loading: '装车', delivery: '配送', return: '返场' }
-const grains = [{ hours: 4, label: '实时 · 4h' }, { hours: 24, label: '今日' }, { hours: 168, label: '7天' }, { hours: 672, label: '4周' }]
+const grains = [{ hours: 4, label: '实时' }, { hours: 24, label: '今日' }, { hours: 168, label: '7天' }, { hours: 672, label: '4周' }]
 const actions = {
   production: [{ type: 'resource_unavailable', label: '机台故障' }, { type: 'duration_change', label: '调整工时' }, { type: 'resource_recovered', label: '确认恢复' }, { type: 'release_change', label: '开工时间' }],
   material: [{ type: 'supply_delay', label: '备货/到货时间' }, { type: 'supply_quantity', label: '到货数量' }, { type: 'inventory_count', label: '库存修正' }],
@@ -213,7 +228,7 @@ const adjustOpen = ref(false), historyOpen = ref(false), manageOpen = ref(false)
 watch(historyOpen, open => { if (open) store.loadArchives().catch(fail) })
 const needsAdjustment = computed(() => hasPendingOperationsChange(instance.value))
 watch(() => instance.value?.run_id, () => { assistantResult.value=null; manualSections.value=[]; pendingAdjustment.value = false; domain.value = 'production'; stage.value = 'all'; form.type = 'resource_unavailable'; form.target_id = ''; form.resource_id = ''; form.scheduled = false; selectedId.value = ''; adjustOpen.value = false; bucketOpen.value = false; preview.value = null })
-const fmt = (n, date = false) => n == null ? '—' : new Date(typeof n === 'number' ? n * 1000 : n).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', ...(date ? { month: '2-digit', day: '2-digit' } : {}), hour: '2-digit', minute: '2-digit' })
+const fmt = n => dateTime(n)
 const dayLabel = (n) => new Date(n * 1000).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit' })
 const minutes = (n) => (Number(n || 0) / 60).toFixed(1)
 const clockTime = computed(() => new Date(store.now * 1000).toLocaleTimeString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false }))
@@ -439,7 +454,7 @@ async function activatePlan() {
     if (result.status === 'done') { manageOpen.value = false; ElMessage.success('所选计划已启用') } else ElMessage.info('计划启用中，请稍候')
   } catch (e) { if (e !== 'cancel' && e !== 'close') fail(e) }
 }
-onMounted(() => { if(route.query.example || route.query.history_record) chainOpen.value=true; store.connect().catch(fail) })
+onMounted(async () => {let flow;try{flow=(await api.get('/api/order-flow')).data;sharedFlow.value=flow.enabled}catch{};if(!sharedFlow.value&&(route.query.example || route.query.history_record))chainOpen.value=true;await store.connect().catch(fail);if(flow?._id){try{masterPlan.value=(await api.get(`/api/order-flow/master-plans/${encodeURIComponent(flow._id)}`)).data}catch(e){fail(e)}}})
 onUnmounted(() => store.disconnect())
 </script>
 

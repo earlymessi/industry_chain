@@ -61,6 +61,8 @@ def create_router(service, production_collection=None, machine_collection=None, 
         from .production_sync import source_link
         from .sources import selected_result, production_fingerprint
         state, _ = await service.store.read()
+        if state and state['plan'].get('source') == 'data_foundation' and getattr(service, 'foundation_status', None):
+            return await service.foundation_status(state['plan'])
         link = source_link(state['plan']) if state else None
         if state and state['plan'].get('production_sources'):
             return {'status': 'joint', 'name': f"{len(state['plan']['production_sources'])}个自有工厂联合计划", 'has_updates': False, 'message': '多工厂来源须在计划衔接中统一校验更新'}
@@ -237,6 +239,10 @@ def create_router(service, production_collection=None, machine_collection=None, 
             if raw.get('source') == 'chain':
                 if not raw.get('preview_id'):
                     raise ValueError('请先预览校验计划衔接')
+                return raw
+            if raw.get('source') == 'foundation':
+                if not raw.get('prepared_id') or not getattr(service, 'foundation_loader', None):
+                    raise ValueError('请先从统一业务链准备有效的模拟基线')
                 return raw
             if plan is None and not raw.get('source') and not allow_implicit_standard:
                 raise ValueError('请选择库内已排程计划，不自动启用固定基线')

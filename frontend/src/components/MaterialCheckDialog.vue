@@ -77,7 +77,7 @@
                 <el-tag :type="levelTagType(row.level)" size="small">{{ row.level_label }}</el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="time" label="时刻 T" width="80" align="right" />
+            <el-table-column label="时刻（北京时间）" min-width="155"><template #default="{row}">{{ $at(row.time) }}</template></el-table-column>
             <el-table-column prop="job_name" label="工单" min-width="120" />
             <el-table-column prop="name" label="物料" min-width="100" />
             <el-table-column prop="left" label="剩余库存" width="96" align="right">
@@ -92,7 +92,7 @@
             </el-table-column>
             <el-table-column prop="consume_mode" label="扣料" width="80">
               <template #default="{ row }">
-                {{ row.consume_mode === 'per_hour' ? '按小时' : '开工扣' }}
+                {{ row.consume_mode === 'per_hour' ? '按加工时长' : '开工扣' }}
               </template>
             </el-table-column>
           </el-table>

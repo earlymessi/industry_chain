@@ -7,6 +7,8 @@
 from __future__ import annotations
 
 import copy
+import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -41,14 +43,21 @@ MONGO_URI = (os.environ.get("ZHENJIE_MONGO_URI") or os.environ.get("MONGO_URL")
              or os.environ.get("MONGO_URI") or "mongodb://127.0.0.1:27017")
 MONGO_DB_NAME = "zhenjie_vrp"
 MONGO_ORDERS = "orders"
+if os.getenv("DATA_FOUNDATION_MODE", "legacy") == "unified":
+    from metaforge.data_foundation.config import FoundationConfig
+    _unified_config = FoundationConfig.from_env()
+    MONGO_URI = _unified_config.mongo_url
+    MONGO_DB_NAME = _unified_config.database
+    MONGO_ORDERS = "legacy_delivery_orders"
 ORDER_FIELDS = ["cust_id", "lon", "lat", "demand", "service", "tw_start", "tw_end", "cust_name"]
+CHAIN_FIELDS = ['load_units','load_uom','depart_not_before','return_not_after_min','destination_site_id','order_id','demand_id','time_origin_at']
 
 app = Flask(__name__, static_folder=None)
 
 OUTPUT_PATH_KEYS = (
     "RUN_RESULTS_CSV", "RUN_SUMMARY_CSV", "BEST_RUN_SUMMARY_CSV",
     "ALNS_IMPROV_PER_RUN_CSV", "ALNS_IMPROV_SUMMARY_CSV",
-    "REP_PARETO_PNG", "REP_WORKTIME_PNG", "MAP_OUT_HTML",
+    "REP_PARETO_PNG", "REP_PARETO_JSON", "REP_WORKTIME_PNG", "MAP_OUT_HTML",
     "BEST_STAGE2_TIMELINE_CSV", "BEST_STAGE2_ROUTE_SEQ_CSV",
 )
 
@@ -185,12 +194,14 @@ def get_db():
             else:
                 raise
         db = _mongo_client[MONGO_DB_NAME]
-        db[MONGO_ORDERS].create_index([("day", ASCENDING), ("cust_id", ASCENDING)], unique=True)
+        from metaforge.services.logistics_contract import ensure_order_indexes
+        ensure_order_indexes(db[MONGO_ORDERS])
         return db
 
 
 def _serialize_order(doc: Dict[str, Any]) -> Dict[str, Any]:
     out = {k: doc.get(k) for k in ORDER_FIELDS}
+    out.update({key:doc.get(key) for key in CHAIN_FIELDS if key in doc})
     out["day"] = int(doc.get("day", 1))
     out["id"] = str(doc["_id"])
     if doc.get("updated_at"):
@@ -291,19 +302,23 @@ def _export_mongo_to_csv():
 
 
 def _load_day_frames_from_mongo() -> List[pd.DataFrame]:
+    from metaforge.services.order_flow import current,logistics_rows
+    program=current()
+    if program and program.get('status')=='ready':
+        return [pd.DataFrame(logistics_rows(program=program),columns=ORDER_FIELDS+CHAIN_FIELDS)]
     db = get_db()
     T = int(engine.CFG["T"])
     frames = []
     for t in range(1, T + 1):
         rows = list(db[MONGO_ORDERS].find({"day": t}).sort("cust_id", ASCENDING))
-        if not rows:
-            raise ValueError(f"第 {t} 天没有订单数据，请先在订单管理中导入或新增")
         records = [{k: r.get(k, "" if k == "cust_name" else None) for k in ORDER_FIELDS} for r in rows]
-        frames.append(pd.DataFrame(records))
+        frames.append(pd.DataFrame(records, columns=ORDER_FIELDS))
     return frames
 
 
 def _ensure_orders_seeded():
+    from metaforge.services.order_flow import enabled as _flow_enabled
+    if _flow_enabled():return
     try:
         db = get_db()
         if db[MONGO_ORDERS].count_documents({}) == 0:
@@ -332,6 +347,13 @@ def _load_existing_results(root=None) -> Optional[Dict[str, Any]]:
     best_runs = read(engine.CFG["BEST_RUN_SUMMARY_CSV"])
     alns = read(engine.CFG["ALNS_IMPROV_PER_RUN_CSV"])
     alns_summary = read(engine.CFG["ALNS_IMPROV_SUMMARY_CSV"])
+    from zhenjie.pareto_report import legacy_report
+    from zhenjie.result_versions import status as version_status
+    report_path = Path(root or BASE_DIR) / engine.CFG['REP_PARETO_JSON']
+    try:
+        pareto_report = json.loads(report_path.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        pareto_report = legacy_report(runs, version_status(root or BASE_DIR).get('effective_config'))
     n_runs = 0
     if runs:
         n_runs = int(max(int(r.get("run_id", 0)) for r in runs) + 1)
@@ -342,6 +364,7 @@ def _load_existing_results(root=None) -> Optional[Dict[str, Any]]:
         "runs": runs,
         "alns_improvement": alns,
         "alns_improvement_summary": alns_summary,
+        "pareto_report": pareto_report,
         "outputs": {
             "run_results": engine.CFG["RUN_RESULTS_CSV"],
             "run_summary": engine.CFG["RUN_SUMMARY_CSV"],
@@ -358,7 +381,37 @@ def _load_existing_results(root=None) -> Optional[Dict[str, Any]]:
     }
 
 
+def _current_delivery_snapshot():
+    from metaforge.services.order_flow import current
+    program=current()
+    if not program:return None,None
+    key=program.get('native_delivery_history_id') if program.get('delivery_override') else None
+    if program.get('status')!='ready' or not key:return program,None
+    from metaforge.operations.history import delivery_dataset
+    return program,delivery_dataset(key)/'zhenjie'
+
+
+def _force_shared_fleet(overrides: Dict[str, Any] | None = None) -> Dict[str, Any]:
+    """车队规格只认供应链/订单计划；忽略实验页传来的 K/CAP 覆盖。"""
+    from metaforge.services.order_flow import logistics_config
+    shared = logistics_config() or {}
+    engine.CFG.update(shared)
+    cleaned = dict(overrides or {})
+    cleaned.pop("K_VEHICLES", None)
+    cleaned.pop("VEHICLE_CAP", None)
+    cleaned["K_VEHICLES"] = int(shared.get("K_VEHICLES") or engine.CFG.get("K_VEHICLES") or 2)
+    cleaned["VEHICLE_CAP"] = float(shared.get("VEHICLE_CAP") or engine.CFG.get("VEHICLE_CAP") or 20)
+    if shared.get('SHARED_PLAN'):
+        for key in ('T','WORK_MINUTES','DEPOT_TW','N_DEPOTS','DEPOT_COORDS','NETWORK_MODE','SHARED_PLAN','TIME_ORIGIN_AT','SHARED_DEPOT_SITE','SHARED_TRAVEL_SECONDS'):
+            cleaned[key]=shared[key]
+        for key in ('CALENDAR_MULTI_TRIP','CALENDAR_VEHICLES','CALENDAR_LOADING_MINUTES'):
+            cleaned[key]=shared[key]
+    return cleaned
+
+
 def _run_worker(n_runs: int, overrides: Dict[str, Any], use_mongo: bool):
+    from metaforge.services.order_flow import current as flow_current
+    flow_at_start=flow_current()
     def on_progress(payload: Dict[str, Any]):
         phase = payload.get("phase", "")
         msg = payload.get("message", "")
@@ -412,6 +465,9 @@ def _run_worker(n_runs: int, overrides: Dict[str, Any], use_mongo: bool):
 
         cfg_overrides = {"N_RUNS": n_runs}
         cfg_overrides.update(overrides)
+        # 再次锁定车队，防止中间步骤改掉共用规格
+        cfg_overrides = _force_shared_fleet(cfg_overrides)
+        cfg_overrides["N_RUNS"] = n_runs
         # 不改变进程工作目录，读写均限定在本模块目录。
         for key in ("CSV_PATTERN", *OUTPUT_PATH_KEYS):
             cfg_overrides[key] = os.path.join(BASE_DIR, engine.CFG[key])
@@ -427,11 +483,20 @@ def _run_worker(n_runs: int, overrides: Dict[str, Any], use_mongo: bool):
             day_frames=day_frames,
         )
         if not _stop_event.is_set():
+            if flow_at_start and flow_at_start.get('status')=='ready':
+                chosen=next((row for row in result['runs'] if row['scheme']=='Stage2_Balanced' and int(row['run_id'])==int(result['best_stage2_run_id'])),None)
+                if chosen is None or any(float(chosen.get(key,0))>1e-6 for key in ('cap_excess','tw_late_min','depot_late_min')):
+                    raise ValueError('车辆候选存在超载或违反订单硬时间窗/返场时限，未下发，请调整资源或算法参数后重算')
             effective = {**engine.CFG, **overrides, 'N_RUNS': n_runs}
+            effective["K_VEHICLES"] = cfg_overrides["K_VEHICLES"]
+            effective["VEHICLE_CAP"] = cfg_overrides["VEHICLE_CAP"]
             effective = {k: v for k, v in effective.items() if k not in OUTPUT_PATH_KEYS and k != 'CSV_PATTERN'}
             result['publication'] = publish(BASE_DIR, input_versions, effective)
             from metaforge.operations.history import archive_delivery
             result['history_id'] = archive_delivery(BASE_DIR, result=result)['id']
+            if flow_at_start and flow_at_start.get('status')=='ready':
+                from metaforge.services.order_flow import adopt_delivery
+                adopt_delivery(result['history_id'],flow_at_start['_id'],flow_at_start['revision'])
         result["outputs"] = {
             key: os.path.basename(path) for key, path in result.get("outputs", {}).items()
         }
@@ -474,6 +539,7 @@ def paired_example_snapshot():
     """Request-scoped example view; never changes global engine configuration or orders."""
     key = request.args.get('example', '')
     record_id = request.args.get('record', '')
+    if request.path == '/api/road-geometry': return None
     if not key and not record_id: return None
     from metaforge.operations.baselines import dataset_root, list_baselines
     from metaforge.operations.chain_sources import csv_rows
@@ -494,9 +560,11 @@ def paired_example_snapshot():
         if request.method not in ('GET','HEAD'): return jsonify({'error':'当前为已发布示范结果；请清除顶部案例选择后编辑或重新计算。'}), 409
         path = request.path
         if path == '/api/config':
-            defaults = {**engine.CFG, **status(root).get('effective_config', {})}
+            saved_config=status(root).get('effective_config', {})
+            defaults = {**engine.CFG, **saved_config}
             count = sum(len(csv_rows(path)) for path in root.glob('customers_day*.csv'))
-            return jsonify({'defaults':defaults,'csv_files':[p.name for p in sorted(root.glob('customers_day*.csv'))],'has_cached_results':True,
+            return jsonify({'defaults':defaults,'continuous_calendar':bool(saved_config.get('SHARED_PLAN')),'order_origin_at':saved_config.get('TIME_ORIGIN_AT'),
+                'csv_files':[p.name for p in sorted(root.glob('customers_day*.csv'))],'has_cached_results':True,
                 'mongo':{'connected':True,'uri':'示范CSV只读快照','db':key,'collection':'customers_day1.csv','order_count':count,'message':'已发布示范数据，清除案例选择可返回原模块'},'order_fields':ORDER_FIELDS})
         if path == '/api/orders':
             rows = [{**r,'id':f'{path.stem}:{r["cust_id"]}','day':int(path.stem.removeprefix('customers_day'))} for path in sorted(root.glob('customers_day*.csv')) for r in csv_rows(path)]
@@ -525,7 +593,11 @@ def index():
 
 @app.route("/api/config", methods=["GET"])
 def api_config():
+    from metaforge.services.order_flow import logistics_config, enabled as _flow_enabled, current as _flow_current
+    shared = logistics_config() or {}
+    engine.CFG.update(shared)
     cfg = engine.CFG
+    active_program=_flow_current()
     mongo_ok = False
     mongo_msg = ""
     order_count = 0
@@ -533,7 +605,9 @@ def api_config():
         db = get_db()
         mongo_ok = True
         order_count = db[MONGO_ORDERS].count_documents({})
-        if order_count == 0:
+        if active_program:
+            order_count=db.df_delivery_demands.count_documents({'dataset_id':active_program['dataset_id']})
+        if order_count == 0 and not _flow_enabled():
             info = _import_csv_to_mongo(force=False)
             order_count = info["total"]
             mongo_msg = f"已从 CSV 初始化 {info['imported']} 条订单"
@@ -543,21 +617,31 @@ def api_config():
         mongo_msg = str(e)
 
     return jsonify({
+        "shared_orders": _flow_enabled(),
+        "continuous_calendar": bool(shared.get('SHARED_PLAN')),
+        "order_origin_at": (active_program or {}).get('origin_at') if _flow_enabled() else None,
+        "fleet_locked": True,
+        "fleet_source": shared.get("fleet_source") or "default",
+        "fleet_note": shared.get("fleet_note") or "车队规格与供应链参数设置共用",
+        "fleet_vehicles": shared.get("fleet_vehicles") or [],
         "defaults": {
             "N_RUNS": cfg["N_RUNS"],
             "T": cfg["T"],
             "N_DEPOTS": cfg["N_DEPOTS"],
-            "K_VEHICLES": cfg["K_VEHICLES"],
-            "VEHICLE_CAP": cfg["VEHICLE_CAP"],
+            "K_VEHICLES": int(shared.get("K_VEHICLES") or cfg["K_VEHICLES"]),
+            "VEHICLE_CAP": float(shared.get("VEHICLE_CAP") or cfg["VEHICLE_CAP"]),
             "SEED": cfg["SEED"],
             "N_PARTICLES": cfg["N_PARTICLES"],
             "N_ITERS": cfg["N_ITERS"],
             "ALNS_ITERS": cfg["ALNS_ITERS"],
             "WORK_MINUTES": cfg["WORK_MINUTES"],
             "OSRM_BASE": cfg["OSRM_BASE"],
+            "VEHICLE_ACTIVATION_COST": cfg['VEHICLE_ACTIVATION_COST'],
+            "CALENDAR_MULTI_TRIP": bool(shared.get('CALENDAR_MULTI_TRIP')),
+            "CALENDAR_MAX_STATES": cfg['CALENDAR_MAX_STATES'],
         },
         "csv_files": [cfg["CSV_PATTERN"].format(t + 1) for t in range(int(cfg["T"]))],
-        "has_cached_results": os.path.exists(os.path.join(BASE_DIR, cfg["RUN_SUMMARY_CSV"])),
+        "has_cached_results": bool(active_program.get('delivery_override') and active_program.get('native_delivery_history_id')) if active_program else os.path.exists(os.path.join(BASE_DIR, cfg["RUN_SUMMARY_CSV"])),
         "mongo": {
             "connected": mongo_ok,
             "uri": MONGO_URI,
@@ -598,7 +682,13 @@ def api_orders_list():
                 {"cust_name": {"$regex": keyword, "$options": "i"}},
                 {"cust_id": keyword if not keyword.isdigit() else int(keyword)},
             ]
-        rows = list(db[MONGO_ORDERS].find(q).sort([("day", ASCENDING), ("cust_id", ASCENDING)]))
+        from metaforge.services.order_flow import current,logistics_rows
+        program=current()
+        if program and program.get('status')=='ready':
+            rows=logistics_rows(program=program)
+            if day not in (None,'','all'):rows=[r for r in rows if r['day']==int(day)]
+            if keyword:rows=[r for r in rows if keyword.lower() in r['cust_name'].lower() or keyword==str(r['cust_id'])]
+        else:rows = list(db[MONGO_ORDERS].find(q).sort([("day", ASCENDING), ("cust_id", ASCENDING)]))
         return jsonify({"items": [_serialize_order(r) for r in rows], "total": len(rows)})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -609,6 +699,12 @@ def api_orders_stats():
     try:
         _ensure_orders_seeded()
         db = get_db()
+        from metaforge.services.order_flow import current,logistics_rows,logistics_config
+        program=current()
+        if program and program.get('status')=='ready':
+            rows=logistics_rows(program=program)
+            return jsonify({'total':len(rows),'by_day':[{'day':1,'total':len(rows),'active':sum(r['demand']>0 for r in rows)}],
+                'work_minutes':logistics_config()['WORK_MINUTES']})
         T = int(engine.CFG["T"])
         by_day = []
         for t in range(1, T + 1):
@@ -626,6 +722,8 @@ def api_orders_stats():
 
 @app.route("/api/orders", methods=["POST"])
 def api_orders_create():
+    from metaforge.services.order_flow import enabled as _flow_enabled
+    if _flow_enabled():return jsonify({'error':'配送需求由供应链订单自动生成，请在供应链订单管理中维护'}),409
     try:
         data = request.get_json(silent=True) or {}
         doc = _normalize_order_payload(data)
@@ -651,6 +749,19 @@ def api_orders_update(oid: str):
         old = db[MONGO_ORDERS].find_one({"_id": ObjectId(oid)})
         if not old:
             return jsonify({"error": "订单不存在"}), 404
+        if old.get('shared_program_id'):
+            for key in ('cust_id','day','demand','lon','lat','cust_name'):
+                if key in data and str(data[key])!=str(old[key]) and not (key in {'demand','lon','lat','cust_id','day'} and float(data[key])==float(old[key])):
+                    raise ValueError('客户、数量和地点由订单确定，请在供应链订单管理中修改')
+            from metaforge.services.order_flow import service, ZONE
+            from datetime import timedelta
+            demand=service().db.df_delivery_demands.find_one({'_id':old['demand_id']})
+            if old.get('projection_version')!=2:
+                return jsonify({'error':'此历史配送投影使用旧时间口径，请重新计算订单计划后调整配送参数'}),409
+            opening=old.get('time_origin_at') or datetime.combine(demand['window_start'].astimezone(ZONE).date(),datetime.min.time().replace(hour=8),tzinfo=ZONE)
+            minimum=(demand['window_start']-opening).total_seconds()/60;maximum=(demand['window_end']-opening).total_seconds()/60
+            if float(data.get('tw_start',old['tw_start']))<minimum or float(data.get('tw_end',old['tw_end']))>maximum:
+                raise ValueError('配送时间只能在原订单收货时间内调整')
         merged = {**old, **data, "day": data.get("day", old["day"])}
         doc = _normalize_order_payload(merged, day=int(merged["day"]))
         clash = db[MONGO_ORDERS].find_one({
@@ -672,6 +783,8 @@ def api_orders_update(oid: str):
 
 @app.route("/api/orders/<oid>", methods=["DELETE"])
 def api_orders_delete(oid: str):
+    from metaforge.services.order_flow import enabled as _flow_enabled
+    if _flow_enabled():return jsonify({'error':'配送需求由供应链订单自动生成，请在供应链订单管理中维护'}),409
     try:
         db = get_db()
         res = db[MONGO_ORDERS].delete_one({"_id": ObjectId(oid)})
@@ -685,6 +798,8 @@ def api_orders_delete(oid: str):
 
 @app.route("/api/orders/import-csv", methods=["POST"])
 def api_orders_import_csv():
+    from metaforge.services.order_flow import enabled as _flow_enabled
+    if _flow_enabled():return jsonify({'error':'配送需求由供应链订单自动生成，请在供应链订单管理中维护'}),409
     try:
         data = request.get_json(silent=True) or {}
         force = bool(data.get("force", True))
@@ -707,6 +822,12 @@ def api_orders_export_csv():
 @app.route("/api/run", methods=["POST"])
 def api_run():
     data = request.get_json(silent=True) or {}
+    from metaforge.services.order_flow import current
+    program=current()
+    if program and program.get('workflow_mode')=='manual_stages' and not program.get('plan_revision_id'):
+        return jsonify({'error':'请先关联订单计划，并在生产、组装子系统完成排程后再计算车辆路线'}),409
+    if program and program.get('status')!='ready':
+        return jsonify({'error':program.get('message') or '订单计划尚未完成，请先处理前序计划'}),409
     try:
         n_runs = int(data.get("n_runs", engine.CFG["N_RUNS"]))
     except (TypeError, ValueError):
@@ -716,24 +837,50 @@ def api_run():
         return jsonify({"error": "实验次数需在 1~50 之间"}), 400
 
     overrides: Dict[str, Any] = {}
-    for key in ("SEED", "N_PARTICLES", "N_ITERS", "ALNS_ITERS", "K_VEHICLES", "VEHICLE_CAP"):
+    # 算法可细化；车队规格由供应链统一锁定，不接受前端改写
+    for key in ("SEED", "N_PARTICLES", "N_ITERS", "ALNS_ITERS", "CALENDAR_MAX_STATES"):
         if key.lower() in data or key in data:
             raw = data.get(key.lower(), data.get(key))
             if raw is not None and raw != "":
                 try:
-                    overrides[key] = int(raw) if key != "VEHICLE_CAP" else float(raw)
+                    overrides[key] = int(raw)
                 except (TypeError, ValueError):
                     return jsonify({"error": f"参数 {key} 格式错误"}), 400
 
+    if 'CALENDAR_MAX_STATES' in overrides and not 100 <= overrides['CALENDAR_MAX_STATES'] <= 100000:
+        return jsonify({'error':'分配搜索上限需在100至100000之间'}),400
+
+    if 'vehicle_activation_cost' in data or 'VEHICLE_ACTIVATION_COST' in data:
+        try:
+            fee=float(data.get('vehicle_activation_cost',data.get('VEHICLE_ACTIVATION_COST')))
+            if not math.isfinite(fee) or fee<0: raise ValueError()
+            overrides['VEHICLE_ACTIVATION_COST']=fee
+        except (ValueError,TypeError,OverflowError):
+            return jsonify({'error':'车辆启用费须为非负金额'}),400
+
     use_mongo = bool(data.get("use_mongo", True))
+    try:
+        overrides = _force_shared_fleet(overrides)
+    except ValueError as exc:
+        return jsonify({'error':str(exc)}),400
+    if engine.CFG.get('SHARED_PLAN'):use_mongo=True
 
     with _job_lock:
         if _job["status"] == "running":
             return jsonify({"error": "已有实验正在运行，请先停止或等待完成"}), 409
+        _job['status']='running'
+        _job['message']='正在准备车辆计算...'
 
     t = threading.Thread(target=_run_worker, args=(n_runs, overrides, use_mongo), daemon=True)
     t.start()
-    return jsonify({"status": "started", "n_runs": n_runs, "use_mongo": use_mongo})
+    return jsonify({
+        "status": "started",
+        "n_runs": n_runs,
+        "use_mongo": use_mongo,
+        "K_VEHICLES": overrides["K_VEHICLES"],
+        "VEHICLE_CAP": overrides["VEHICLE_CAP"],
+        "fleet_locked": True,
+    })
 
 
 @app.route("/api/stop", methods=["POST"])
@@ -750,6 +897,8 @@ def api_stop():
 
 @app.route("/api/status", methods=["GET"])
 def api_status():
+    from metaforge.services.order_flow import current
+    program=current()
     with _job_lock:
         payload = {
             "status": _job["status"],
@@ -764,11 +913,16 @@ def api_status():
             "has_result": _job["result"] is not None,
             "stop_requested": _job["stop_requested"],
         }
+        if program and _job['result'] and (not program.get('delivery_override') or program.get('native_delivery_history_id')!=_job['result'].get('history_id')):
+            payload.update(status='idle',progress=0,has_result=False,message='当前订单计划尚未完成车辆计算',logs=[])
     return jsonify(payload)
 
 
 @app.route("/api/results", methods=["GET"])
 def api_results():
+    program,root=_current_delivery_snapshot()
+    if program:
+        return jsonify({'status':'cached' if root else 'empty','data':_load_existing_results(str(root)) if root else None})
     with _job_lock:
         if _job["result"] is not None:
             return jsonify({"status": _job["status"], "data": copy.deepcopy(_job["result"])})
@@ -790,9 +944,28 @@ def _serve_artifact(directory, name):
                            r"(?P<toggle>toggleCustomerLabels_(?P=map))\);\s*(?P=toggle)\(\);")
                 html, count = re.subn(pattern, lambda m: "// customer-labels-ready\n"
                     "document.addEventListener('DOMContentLoaded', function() {\n"+m[0]+"\n});", html)
-                if count:
-                    return Response(html, mimetype='text/html')
+            from zhenjie.road_network import enhance_map_html
+            html = enhance_map_html(html, request.script_root + '/api/road-geometry')
+            return Response(html, mimetype='text/html')
     return send_from_directory(str(directory), name)
+
+
+@app.get('/api/road-geometry')
+def api_road_geometry():
+    from zhenjie.road_network import route_geometry
+    try:
+        raw = request.args.get('coords', '')
+        if len(raw) > 8000: raise ValueError('路线点数过多')
+        points = json.loads(raw)
+        # Validate before contacting the provider. Its base URL is server-configured.
+        from zhenjie.road_network import coordinates
+        points = coordinates(points)
+    except (ValueError, TypeError, OverflowError):
+        return jsonify({'error': '路线坐标无效'}), 400
+    try:
+        return jsonify(route_geometry(points))
+    except (ValueError, OSError):
+        return jsonify({'error': '道路服务暂不可用，当前显示示意线'}), 503
 
 
 @app.route("/api/artifact/<path:filename>", methods=["GET"])
@@ -801,6 +974,10 @@ def api_artifact(filename: str):
     allowed = {engine.CFG[key] for key in OUTPUT_PATH_KEYS}
     if filename != safe or safe not in allowed:
         return jsonify({"error": "文件不存在"}), 404
+    program,root=_current_delivery_snapshot()
+    if program:
+        if root is None or not (root/safe).is_file():return jsonify({'error':'本订单计划尚无该车辆计算结果'}),404
+        return _serve_artifact(root,safe)
     path = os.path.join(BASE_DIR, safe)
     if not os.path.exists(path):
         return jsonify({"error": "文件不存在"}), 404

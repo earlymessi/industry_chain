@@ -1,0 +1,13 @@
+{
+  "id": "6e22f54d4236498ab47f10361d414f06",
+  "module": "assembly",
+  "name": "QMIX 10台 · 20261127 173021",
+  "created_at": "2026-11-27T09:30:21.263329+00:00",
+  "version": "f8abd773facd026d86c344d15ee4e9939fad63fc49d5299d16f25c83defbab1a",
+  "algorithm": "QMIX",
+  "units": 10,
+  "task_count": 81,
+  "result_kind": "schedule",
+  "episode_count": 20,
+  "compatible": false
+}

@@ -1,0 +1,15 @@
+{
+  "id": "6810a0f29fda4ab8aaf6dcc686e8f12c",
+  "module": "delivery",
+  "name": "订单计划 20261201 192847",
+  "created_at": "2026-12-01T12:57:00.058796+00:00",
+  "version": "b9217f873553be4922e60dac357c4caa11b7756edc1c1f246fd49b5c7af38bb9",
+  "shared_program_id": "orders_82706bfbb0ee4dd596ef53c915b7d06f",
+  "native_history_id": "run-bab66c3586e149c88f0920f5dff9239e",
+  "algorithm": "CCDR-PSO + 连续日历多目标车辆分配",
+  "units": 320,
+  "task_count": 12,
+  "compatible": true,
+  "span_minutes": 26026.45,
+  "duration_minutes": 21784.050000000003
+}

@@ -39,6 +39,7 @@ DEFAULT_RESOURCE_CONFIG: Dict[str, Any] = {
         "9": 10.0,
     },
     "downtime_blocks": [],
+    "agv_travel_times": [],
 }
 
 

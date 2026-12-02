@@ -1,0 +1,5 @@
+﻿scheme,day,route_id,vehicle_id,stop_order,node_type,node_id,cust_id,arrive_min,start_service_min,finish_min,late_min,cum_dist_km,cum_load,arrive_clock,start_service_clock,finish_clock
+Stage2_Balanced,2,0,1,0,depot_start,0,,292.0,292.0,292.0,0.0,0.0,0.0,12:52,12:52,12:52
+Stage2_Balanced,2,0,1,1,customer,1,2.0,387.1763940368281,387.1763940368281,392.1763940368281,0.0,95.1763940368281,5.0,14:27,14:27,14:32
+Stage2_Balanced,2,0,1,2,customer,0,1.0,492.9791630764138,492.9791630764138,497.9791630764138,0.0,195.97916307641378,10.0,16:13,16:13,16:18
+Stage2_Balanced,2,0,1,3,depot_end,0,,573.510635404927,573.510635404927,573.510635404927,0.0,271.51063540492703,10.0,17:34,17:34,17:34

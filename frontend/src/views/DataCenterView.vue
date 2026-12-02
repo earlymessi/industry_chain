@@ -12,8 +12,8 @@
       <el-table-column prop="plan_name" label="计划名称" min-width="180" />
       <el-table-column label="结果预览" width="110">
         <template #default="{ row }">
-          <el-button v-if="row.chart_image" text type="primary" @click="showImage(row.chart_image)">查看</el-button>
-          <el-button v-else-if="hasSchedule(row)" text type="primary" @click="previewPlan(row)">查看</el-button><span v-else class="muted">-</span>
+          <el-button v-if="hasSchedule(row)" text type="primary" @click="previewPlan(row)">查看</el-button>
+          <el-button v-else-if="row.chart_image" text type="primary" @click="showImage(row.chart_image)">查看</el-button><span v-else class="muted">-</span>
         </template>
       </el-table-column>
       <el-table-column label="工单数量" width="100" align="right">
@@ -35,7 +35,7 @@
       </el-table-column>
       <el-table-column label="操作" width="340" fixed="right">
         <template #default="{ row }">
-          <el-button v-if="row.example_case_id" size="small" @click="openOperations(row)">运维配置</el-button><el-button size="small" type="primary" @click="loadToAPS(row)">导入排程</el-button>
+          <el-button size="small" type="primary" @click="loadToAPS(row)">导入排程</el-button>
           <el-button v-if="hasSchedule(row)" size="small" plain @click="openReports(row)">分析报表</el-button>
           <el-button size="small" type="success" plain @click="openAssistant(row)">智能助手</el-button>
           <el-button size="small" type="danger" plain @click="deleteOrder(row.id)">删除</el-button>
@@ -61,6 +61,7 @@ import { useWorkContextStore } from '../stores/useWorkContextStore'
 import { useAssistantStore } from '../stores/useAssistantStore'
 import { useResultsStore } from '../stores/useResultsStore'
 import SavedResultTimeline from '../components/operations/SavedResultTimeline.vue'
+import { originOf } from '../utils/businessTime'
 import { productionPath } from '../utils/productionRoutes'
 import {
   hasPlanSchedule,
@@ -78,7 +79,7 @@ function hasSchedule(row) {
 }
 const previewOrigin=ref(Date.now()/1000)
 const timelineOpen=ref(false),previewName=ref(''),previewRows=ref([])
-function previewPlan(row){const result=Object.values(row.schedule_results || {}).find(r=>r.gantt_data?.length) || row.schedule_result || {};const unit=result.time_unit || row.time_unit || 'hours';const factor=unit==='minutes'?1:unit==='seconds'?1/60:60;previewRows.value=(result.gantt_data || []).map((r,i)=>({id:String(i),name:`${r.job_name || r.job_id} · ${r.operation_name || r.operation_id}`,resource:`机器${r.machine_id}`,start:Number(r.start)*factor,end:Number(r.end)*factor}));previewName.value=row.plan_name;previewOrigin.value=Date.now()/1000;timelineOpen.value=true}
+function previewPlan(row){const result=Object.values(row.schedule_results || {}).find(r=>r.gantt_data?.length) || row.schedule_result || {};const unit=result.time_unit || row.time_unit || 'hours';const factor=unit==='minutes'?1:unit==='seconds'?1/60:60;previewRows.value=(result.gantt_data || []).map((r,i)=>({id:String(i),name:`${r.job_name || r.job_id} · ${r.operation_name || r.operation_id}`,resource:`机器${r.machine_id}`,start:Number(r.start)*factor,end:Number(r.end)*factor}));previewName.value=row.plan_name;previewOrigin.value=originOf(row);timelineOpen.value=true}
 async function openOperations(row){try{const {data}=await api.get('/api/operations-tools/data-center/production');const record=data.records.filter(r=>r.case_id===row.example_case_id).sort((a,b)=>b.created_at.localeCompare(a.created_at))[0];if(!record)throw Error('此计划尚未保存全链路关联');router.push({path:'/home/operations-tools',query:{history_record:record.id,history_module:'production'}})}catch(e){ElMessage.error(String(e.response?.data?.detail||e.message))}}
 const orders = ref([])
 const loading = ref(false)
@@ -99,7 +100,7 @@ async function fetchOrders() {
 
 async function deleteOrder(id) {
   try {
-    await ElMessageBox.confirm('确定删除该记录吗？', '删除确认', { type: 'warning' })
+    await ElMessageBox.confirm('删除后移出数据中心，已关联计划和运行快照保留。确定删除？', '删除确认', { type: 'warning' })
   } catch {
     return
   }
@@ -108,7 +109,7 @@ async function deleteOrder(id) {
     ElMessage.success('删除成功')
     fetchOrders()
   } catch (e) {
-    ElMessage.error(`删除失败: ${e}`)
+    ElMessage.error(`删除失败: ${e.response?.data?.detail || e.message}`)
   }
 }
 
@@ -159,7 +160,7 @@ function countOps(order) {
 
 function formatTime(iso) {
   if (!iso) return '-'
-  return new Date(iso).toLocaleString()
+  return new Date(iso).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})
 }
 
 function showImage(base64) {

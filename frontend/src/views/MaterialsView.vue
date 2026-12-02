@@ -21,6 +21,7 @@
           <el-table :data="materials" size="small" max-height="380">
             <el-table-column prop="id" label="ID" min-width="100" />
             <el-table-column prop="name" label="物料" min-width="110" />
+            <el-table-column prop="uom" label="单位" width="65" />
             <el-table-column label="库存" width="90" align="right">
               <template #default="{ row }">{{ row.current_stock }}</template>
             </el-table-column>
@@ -55,6 +56,7 @@
 </template>
 
 <script setup>
+import { at, formatMinutes, minutes, originOf, axis, context } from '../utils/businessTime'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import * as echarts from 'echarts'
 import { ElMessage } from 'element-plus'
@@ -76,7 +78,7 @@ const alertStats = computed(() => materialAlertStats(simulationSnapshot.value))
 const materialAlerts = computed(() => alertStats.value.all)
 const alertsText = computed(() =>
   materialAlerts.value
-    .map((s) => `${s.level_label || (s.level === 'shortage' ? '缺料' : '预警')}:${s.name}@T${s.time}`)
+    .map((s) => `${s.level_label || (s.level === 'shortage' ? '缺料' : '预警')}:${s.name}@${at(s.time)}`)
     .join('；'),
 )
 
@@ -161,7 +163,7 @@ function renderChart() {
   if (!materials.value.length) return
   if (chart) chart.dispose()
   chart = echarts.init(chartRef.value)
-  const xData = timelineData.value.map((d) => `T${d.time}`)
+  const xData = timelineData.value.map((d) => at(d.time))
   const series = materials.value.map((m) => ({
     name: m.name,
     type: 'line',

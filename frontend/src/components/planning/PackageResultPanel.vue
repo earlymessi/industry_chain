@@ -85,14 +85,14 @@
             <span v-else>—</span>
           </template>
         </el-table-column>
-        <el-table-column label="完工时间" width="90" align="right">
+        <el-table-column label="排程历时（分钟）" width="90" align="right">
           <template #default="{ row }">
-            {{ formatValue(row.metrics?.makespan) }}
+            {{ $minutes(row.metrics?.makespan) }}
           </template>
         </el-table-column>
-        <el-table-column label="拖期" width="90" align="right">
+        <el-table-column label="拖期（加权分钟）" width="90" align="right">
           <template #default="{ row }">
-            {{ formatValue(row.metrics?.tardiness ?? row.metrics?.weighted_tardiness_total) }}
+            {{ $minutes(row.metrics?.tardiness ?? row.metrics?.weighted_tardiness_total) }}
           </template>
         </el-table-column>
         <el-table-column label="对比结论" min-width="160">

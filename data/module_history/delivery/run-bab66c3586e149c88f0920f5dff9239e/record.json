@@ -1,0 +1,12 @@
+{
+  "id": "run-bab66c3586e149c88f0920f5dff9239e",
+  "module": "delivery",
+  "name": "配送 20261201 205655",
+  "created_at": "2026-12-01T12:56:55.394755+00:00",
+  "version": "1e31d5dd95fc48255a9e773423cb1b9d8d8e5af457c1552f5cf28e5468f12928",
+  "algorithm": "CCDR-PSO + 连续日历多目标车辆分配",
+  "units": 330.0,
+  "task_count": 12,
+  "route_count": 4,
+  "compatible": true
+}

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import copy
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
 from metaforge.services.schedule_summary import normalize_schedule_results, resolve_plan_schedule_map
@@ -31,6 +31,7 @@ def compute_sim_time(
     status: str,
     paused_accum_sec: float = 0.0,
     sim_time_frozen: Optional[float] = None,
+    motion_windows=(),
 ) -> float:
     """墙钟推进仿真时间；paused 时返回 sim_time_frozen。"""
     if status == "paused" and sim_time_frozen is not None:
@@ -40,7 +41,8 @@ def compute_sim_time(
     started = _parse_iso(started_at_wall)
     now = datetime.now(timezone.utc)
     elapsed = max(0.0, (now - started).total_seconds() - float(paused_accum_sec or 0))
-    sim_h = elapsed / 3600.0 * float(sim_speed)
+    from metaforge.services.motion_clock import time_for_elapsed
+    sim_h = time_for_elapsed(elapsed, makespan, sim_speed, motion_windows)
     return float(min(makespan, sim_h))
 
 
@@ -197,6 +199,7 @@ async def tick_sim_time(collection, doc: Dict[str, Any]) -> Dict[str, Any]:
         status=str(doc.get("status")),
         paused_accum_sec=float(doc.get("paused_accum_sec") or 0),
         sim_time_frozen=frozen if doc.get("status") == "paused" else None,
+        motion_windows=doc.get('motion_windows', []),
     )
     doc = {**doc, "sim_time": sim, "updated_at_wall": datetime.now(timezone.utc).isoformat()}
     doc = await maybe_complete_execution(collection, doc)
@@ -277,6 +280,7 @@ async def pause_execution(execution_coll) -> Dict[str, Any]:
     if not doc or doc.get("status") != "running":
         raise ValueError("no running execution")
     doc = await tick_sim_time(execution_coll, doc)
+    if doc.get('status')=='completed':return doc
     now_iso = datetime.now(timezone.utc).isoformat()
     doc["status"] = "paused"
     doc["sim_time_frozen"] = float(doc.get("sim_time") or 0)
@@ -300,10 +304,49 @@ async def resume_execution(execution_coll) -> Dict[str, Any]:
     doc["status"] = "running"
     doc["sim_time_frozen"] = None
     doc["paused_at_wall"] = None
-    doc["started_at_wall"] = datetime.now(timezone.utc).isoformat()
-    doc["updated_at_wall"] = doc["started_at_wall"]
+    doc["updated_at_wall"] = datetime.now(timezone.utc).isoformat()
     await execution_coll.replace_one({"_id": ACTIVE_ID}, doc, upsert=True)
     return await tick_sim_time(execution_coll, doc)
+
+
+async def change_execution_speed(execution_coll, speed):
+    speed=float(speed)
+    if not 0 < speed <= 3600:
+        raise ValueError('仿真倍速须在0到3600之间')
+    doc=await get_active(execution_coll)
+    if not doc or doc.get('status') not in ('running','paused'):
+        raise ValueError('请先开始执行')
+    if doc['status']=='running':doc=await tick_sim_time(execution_coll,doc)
+    if doc['status']=='completed':return doc
+    now=datetime.now(timezone.utc)
+    current=float(doc.get('sim_time') or 0)
+    from metaforge.services.motion_clock import elapsed_for_time
+    doc.update(sim_speed=speed,started_at_wall=(now-timedelta(seconds=elapsed_for_time(current,speed,doc.get('motion_windows',[])))).isoformat(),
+        updated_at_wall=now.isoformat(),paused_accum_sec=0)
+    if doc['status']=='paused':
+        doc.update(sim_time_frozen=current,paused_at_wall=now.isoformat())
+    await execution_coll.replace_one({'_id':ACTIVE_ID},doc,upsert=True)
+    return doc
+
+
+async def configure_motion_clock(execution_coll, windows):
+    from metaforge.services.motion_clock import elapsed_for_time
+    doc = await get_active(execution_coll)
+    if not doc or doc.get('status') not in ('running', 'paused'):
+        raise ValueError('请先开始执行')
+    if doc['status'] == 'running':
+        doc = await tick_sim_time(execution_coll, doc)
+    if doc['status'] == 'completed':
+        return doc
+    windows = [dict(w) for w in windows if w['end'] <= float(doc['makespan']) + 1e-8]
+    current = float(doc.get('sim_time') or 0)
+    now = datetime.now(timezone.utc)
+    doc.update(motion_windows=windows, paused_accum_sec=0, updated_at_wall=now.isoformat(),
+        started_at_wall=(now-timedelta(seconds=elapsed_for_time(current,doc['sim_speed'],windows))).isoformat())
+    if doc['status'] == 'paused':
+        doc.update(sim_time_frozen=current, paused_at_wall=now.isoformat())
+    await execution_coll.replace_one({'_id': ACTIVE_ID}, doc, upsert=True)
+    return doc
 
 
 async def reset_execution(execution_coll) -> None:

@@ -18,9 +18,14 @@ def Fitnessvalue(population,global_vars):
     """
     population_num = population.shape[0]
     Fitness = []
+    cache = global_vars.get('_fitness_cache')
 
     for i in range(population_num):
         individual = population[i, :]
+        key = tuple(individual.tolist())
+        if cache is not None and key in cache:
+            Fitness.append(list(cache[key]))
+            continue
         """
             G:（根据时间窗急缓）根据编码生成车辆巡回路线
             G'：优化的回环路线;DBT：配送最佳时间矩阵
@@ -46,13 +51,17 @@ def Fitnessvalue(population,global_vars):
 
         # 调整生产和库存计划（需实现）
         GDTW, GSI, GPT, GPN = S3_groupDPtime.S3_groupDPtime(G, DBT,global_vars['produce'], global_vars['timespan'], global_vars['X'], global_vars['takt'])
-        GST, GFT, GDT, stockoccupy = S3_PLadjustment.S3_PLadjustment(G, GPT, GPN, GSI, GDTW,global_vars['pallet'])
+        GST, GFT, GDT, stockoccupy = S3_PLadjustment.S3_PLadjustment(G, GPT, GPN, GSI, GDTW,global_vars['pallet'], global_vars.get('vehicle_available'))
 
         # 计算目标函数值（需实现）
         Z = objective.objective(GST, GFT, GDT, GDTW, GSI, stockoccupy ,global_vars['produce'],global_vars['vfixcost'] , global_vars['pc'], global_vars['holding'], global_vars['vvarcost'],global_vars['timewindows'], global_vars['X'],global_vars['occupy'] ,global_vars['timespan'] , global_vars['Re'], global_vars['Rd'])
 
         # 存储适应度值（假设Z是包含两个值的列表）
         Fitness.append([Z['cost'], Z['penalty']])
+        if cache is not None:
+            if len(cache) >= 100000:
+                cache.clear()
+            cache[key] = (Z['cost'], Z['penalty'])
 
     return Fitness
 

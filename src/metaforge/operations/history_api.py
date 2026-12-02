@@ -22,10 +22,10 @@ def attach(router, service, build):
                 selected=next((i+1 for i,reason in enumerate(payload.get('compatibility',[])) if not reason),1)
                 record['selected_episode']=selected
                 record['assembly']=assembly_result(key,selected) if payload['episodes'] else None
-                record['processes']=process_catalog()
+                record['processes']=payload['process_contract']['processes'] if payload.get('process_contract') else process_catalog()
                 record['definition']=payload.get('definition')
                 config=payload.get('chain_config')
-                record['supply']=supply_source(dataset_root(config['source_dataset'])) if config else None
+                record['supply']=supply_source(dataset_root(config['source_dataset'])) if config else payload.get('supply')
                 record['compatible']=bool(payload['episodes']) and any(not reason for reason in payload.get('compatibility',['']))
             return record
         except (ValueError,KeyError,OSError) as exc: raise HTTPException(422,str(exc))

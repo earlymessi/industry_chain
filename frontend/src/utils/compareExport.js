@@ -1,5 +1,5 @@
 /**
- * Build comparable R0/R1/R2 payload for CompareView / export.
+ * Build comparable R0/R1/R2 payload for production-board comparisons / export.
  */
 
 import {
@@ -7,6 +7,7 @@ import {
   effectiveR2Gantt,
   hydrateImpactFromSources,
 } from './impactReport.js'
+import { formatMinutes, context, setContext } from './businessTime.js'
 
 export const IMPACT_STORAGE_KEY = 'metaforge_last_impact'
 
@@ -47,6 +48,8 @@ export function buildCompareJson(impact, extras = {}) {
   const metrics = extractCompareMetrics(ir)
   return {
     exported_at: new Date().toISOString(),
+    origin_at: new Date(context.origin * 1000).toISOString(),
+    time_unit: 'hours',
     event_type: ir.event_type || null,
     summary_zh: ir.summary_zh || '',
     metrics,
@@ -68,7 +71,9 @@ export function loadImpactFromSession() {
   try {
     const raw = sessionStorage.getItem(IMPACT_STORAGE_KEY)
     if (!raw) return null
-    return hydrateImpactFromSources(JSON.parse(raw))
+    const value = JSON.parse(raw)
+    if (value.origin_at) setContext(value)
+    return hydrateImpactFromSources(value)
   } catch {
     return null
   }
@@ -95,7 +100,7 @@ export async function exportComparePdf(comparePayload) {
   doc.text('Metrics', 40, y)
   y += 16
   for (const row of metrics.rows || []) {
-    const line = `${row.label}: makespan=${row.makespan ?? '-'} delayed=${row.delayed_jobs ?? '-'} affected_ops=${row.affected_ops ?? '-'}`
+    const line = `${row.label}: elapsed=${formatMinutes(row.makespan)} min delayed=${row.delayed_jobs ?? '-'} affected_ops=${row.affected_ops ?? '-'}`
     doc.text(line, 48, y)
     y += 14
   }

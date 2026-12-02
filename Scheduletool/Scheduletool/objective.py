@@ -50,7 +50,7 @@ def objective(GST, GFT, GDT, GDTW, GSI, stockoccupy, produce, vfixcost, pc, hold
 
     # 可变成本计算
     for i in range(R):
-        vehicle_type = GDTW['vehicle'][i] - 1  # 转换为0-based索引
+        vehicle_type = GDTW['vehicle'][i]  # S3_groupDPtime stores zero-based vehicle indices.
         transport_time = GDTW['transport_time'][i]
         vvcost += vvarcost[vehicle_type] * np.array(transport_time)
 

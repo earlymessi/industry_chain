@@ -45,7 +45,7 @@ def OP2(x,selectv,global_vars):
 
     # 3. 生产调度调整
     GDTW, GSI, GPT, GPN = S3_groupDPtime.S3_groupDPtime(G, DBT,  global_vars['produce'],  global_vars['timespan'],  global_vars['X'],  global_vars['takt'])
-    GST, GFT, GDT, stockoccupy = S3_PLadjustment.S3_PLadjustment(G, GPT, GPN, GSI, GDTW, global_vars['pallet'])
+    GST, GFT, GDT, stockoccupy = S3_PLadjustment.S3_PLadjustment(G, GPT, GPN, GSI, GDTW, global_vars['pallet'], global_vars.get('vehicle_available'))
 
     # 4. 计算各批次惩罚值
     batch_penalties = []
@@ -79,13 +79,13 @@ def OP2(x,selectv,global_vars):
     # 6. 随机更换车辆
     for retailer in G_A:
         # 获取该零售商可选车辆（注意索引转换）
-        available_vehicles = selectv[retailer - 1]  # 假设selectv是0-based
+        available_vehicles = selectv[retailer]
         if not available_vehicles.size:
             continue
         # 随机选择新车辆（1-based编码）
         new_vehicle = np.random.choice(available_vehicles)
         # new_vehicle = np.random.choice(available_vehicles) + 1
-        N[retailer - 1] = new_vehicle  # 更新编码
+        N[retailer] = new_vehicle
 
     return N
 

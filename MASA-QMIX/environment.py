@@ -73,7 +73,7 @@ class ScheduleEnv(gym.Env):
 
 
         self.done = False
-        self.state_left_time = np.array([0 for i in range(len(self.sites))])
+        self.state_left_time = np.zeros(len(self.sites), dtype=float)
         self.episode_time_slice = []
         self.plane_speed = self.planes_obj.plane_speed  # 运行速度
         # print("the environment is initialized now !!")
@@ -150,7 +150,7 @@ class ScheduleEnv(gym.Env):
                 if self.planes[i].left_job == []:
                     temp_obs.append(0)
                 else:
-                    if eve_1 == 9 and self.planes[i].left_job[0].index_id in self.sites[l].resource_ids_list:
+                    if self.sites_state_global[l] == -1 and self.planes[i].left_job[0].index_id in self.sites[l].resource_ids_list:
 
                         temp_obs.append(util.count_path_on_road(self.planes[i].position, self.sites[l].absolute_position, self.plane_speed)/40)  # 代表处于空闲状态,下一步飞机可以去
                     else:
@@ -158,8 +158,8 @@ class ScheduleEnv(gym.Env):
             self.obs4marl[i] = temp_obs + [eve[0], eve[2], eve[1]]
 
         current_working_plane_ids = []
-        for eve in self.state:
-            if eve[0] != 9:
+        for site_index, eve in enumerate(self.state):
+            if self.sites_state_global[site_index] != -1:
                 current_working_plane_ids.append(eve[0])
         if current_working_plane_ids == []:
             for k in range(len(self.obs4marl)):
@@ -224,7 +224,7 @@ class ScheduleEnv(gym.Env):
         max_time_on_roads = [0 for eve in action]
         count_for_reward = 0
         action = self.check_inflict_action(action)
-        time_span_increase = np.array([0 for eve in self.sites])
+        time_span_increase = np.zeros(len(self.sites), dtype=float)
         for i, site_id in enumerate(action):
             if site_id == len(self.sites):
                 pass
@@ -260,13 +260,14 @@ class ScheduleEnv(gym.Env):
                                                            self.sites[site_id].absolute_position.tolist(), self.plane_speed)
 
                     # 执行任务并记录真实的开始时间与持续时间（travel_time + service_time）
+                    process_id = self.planes[i].left_job[0].index_id
                     temp_time = self.planes[i].execute_task(self.planes[i].left_job[0], self.sites[site_id])
                     start_time = sum(self.episode_time_slice)
                     duration = temp_time + time_on_road
                     if type(site_id) == int:
-                        self.save_env_info((start_time, duration, site_id, i))
+                        self.save_env_info((start_time, duration, site_id, i, process_id))
                     else:
-                        self.save_env_info((start_time, duration, site_id.item(), i))
+                        self.save_env_info((start_time, duration, site_id.item(), i, process_id))
 
                     time_span_increase[site_id] = duration
                     # self.state[site_id][0] = i  # 表示这个站位已经被占据了
@@ -323,7 +324,7 @@ class ScheduleEnv(gym.Env):
                 self.state[i][0] = 9
                 self.state[i][1] = [1 if j in self.sites[i].resource_ids_list else 0 for j in range(9)]
             else:
-                assert self.state[i][0] != 9  # 不为9的一定被占据了
+                assert self.sites_state_global[i] != -1
 
         # 判断当前episode是否完成了
         is_all_done = [-1 for eve in self.planes]
@@ -390,13 +391,14 @@ class ScheduleEnv(gym.Env):
                                           "rewards": rewards,
                                           "count_break_rules": count_break_rules,
                                           "sites_state_global": self.sites_state_global,
-                                   "episodes_situation": self.job_record_for_gant
+                                   "episodes_situation": self.job_record_for_gant,
+                                   "battle_won": self.done,
                                    }
 
     def get_avail_agent_actions(self, agent_id):
         # 检查飞机是否处于正忙状态
-        for eve in self.state:
-            if agent_id == eve[0]:  # 代表此飞机还在处于加工状态
+        for site_index, eve in enumerate(self.state):
+            if self.sites_state_global[site_index] != -1 and agent_id == eve[0]:
                 # return [0 for i in range(18)] + [1]  # 1
                 return [0 for i in range(18)] + [0, 1, 0]
         # 如果飞机准备进行下一步操作则执行下部分程序

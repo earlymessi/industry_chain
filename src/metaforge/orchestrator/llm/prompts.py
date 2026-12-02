@@ -487,7 +487,7 @@ _EVENT_FEW_SHOTS = [
                 "reasoning_steps": ["设备故障", "3号机→machine_id=2", "时长4小时"],
                 "event_type": "machine_breakdown",
                 "params": {"machine_id": 2, "breakdown_start": 0, "breakdown_duration": 4},
-                "summary_zh": "3号机故障4小时",
+                "summary_zh": "3号机故障240分钟",
                 "reschedule_options": {},
             }
         ),
@@ -527,7 +527,7 @@ _EVENT_FEW_SHOTS = [
                         {"machine_id": 0, "start": 0, "end": 8, "label": "planned_downtime"}
                     ]
                 },
-                "summary_zh": "1号机计划停机8小时",
+                "summary_zh": "1号机计划停机480分钟",
                 "reschedule_options": {},
             }
         ),
@@ -551,7 +551,7 @@ _EVENT_FEW_SHOTS = [
                 "reasoning_steps": ["到料延迟", "默认作用于首个工单"],
                 "event_type": "material_delay",
                 "params": {"job_name": "工单A", "delay_hours": 24},
-                "summary_zh": "物料延迟24小时",
+                "summary_zh": "物料延迟1440分钟",
                 "reschedule_options": {},
             }
         ),
@@ -579,7 +579,7 @@ _EVENT_FEW_SHOTS = [
                     "freeze_time": 9,
                     "insert_job": {"name": "特急A", "priority": 100, "tasks": []},
                 },
-                "summary_zh": "9小时后插入特急A",
+                "summary_zh": "540分钟后插入特急A",
                 "reschedule_options": {},
             }
         ),
@@ -617,7 +617,7 @@ params 结构：
 - due_date_change: due_date_changes [{job_name, new_due_date}]
 
 机台：「N号机」→ machine_id = N-1。
-时间：必须是数字小时；「现在/马上」→ 0；禁止输出 "now" 字符串。
+内部工具参数时间必须是数字小时；用户说分钟时除以60再写入参数（例如30分钟→0.5小时）。面向用户的summary_zh统一用分钟，时刻用北京时间日期与时分。用户未明确时长单位时追问，不猜测小时。「现在/马上」→ 0；禁止输出 "now" 字符串。
 「全局重排/全局插单」→ insert_order.mode=global。""",
         output_format="""JSON 字段：
 - reasoning_steps：2～4 条简短中文（必须先写）
@@ -1094,7 +1094,7 @@ def insert_job_followup_system() -> str:
 - priority: 整数优先级（可选）
 - due_date: 交期小时数（可选）
 - confirm_default_stub: 布尔，用户明确说「确认默认/使用默认工艺」时为 true
-- tasks: 数组，每项含 name, machine_id(0起算), duration(小时)；用户说 N号机 → machine_id=N-1
+- tasks: 数组，每项含 name, machine_id(0起算), duration(小时，用户输入分钟须除60，例如6分钟写0.1)；用户说 N号机 → machine_id=N-1
 
 若用户一次补充多道工序，tasks 应包含多条。只输出 JSON。"""
 
@@ -1119,6 +1119,7 @@ def summarize_system(*, agent_id: str, name_zh: str) -> str:
 - follow_up：可选，若需用户补充信息则填写追问，否则 null""",
         business_rules="""写作要求：
 - 先回答用户「做了什么、结果如何」
+- 面向用户的加工、运输、维修、等待和延期时长统一用分钟；工具原生产数值为小时须乘60，运维字段带_seconds须除60。绝对时刻用北京时间日期和时分，不能把时长写成完工日期。
 - 排程类：提及最优算法/完工时间/是否可查看报表
 - 异常重排类：提及事件类型、影响工单数、是否可查看双甘特
 - 计划库类：提及计划名、工单数、是否已跳转排程中心
@@ -1129,7 +1130,7 @@ def summarize_system(*, agent_id: str, name_zh: str) -> str:
                 json_line(
                     {
                         "reasoning_steps": ["故障重排已完成", "2工单拖期"],
-                        "summary_zh": "已按3号机故障4小时完成重排。共有2个工单交期受影响，可在生产看板查看双甘特对比。",
+                        "summary_zh": "已按3号机故障240分钟完成重排。共有2个工单交期受影响，可在生产看板查看双甘特对比。",
                         "follow_up": None,
                     }
                 ),
@@ -1139,7 +1140,7 @@ def summarize_system(*, agent_id: str, name_zh: str) -> str:
                 json_line(
                     {
                         "reasoning_steps": ["全量对比完成", "ts最优"],
-                        "summary_zh": "已按交付优先对比8种算法，禁忌搜索完工时间最短（42）。请点击「查看分析报表」查看甘特与指标。",
+                        "summary_zh": "已按交付优先对比8种算法，禁忌搜索排程历时最短（2520分钟）。请点击「查看分析报表」查看甘特与指标。",
                         "follow_up": None,
                     }
                 ),

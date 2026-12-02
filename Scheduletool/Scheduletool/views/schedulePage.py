@@ -1,5 +1,7 @@
 import json
 import threading
+from functools import wraps
+from uuid import uuid4
 
 from flask import Blueprint, session, redirect,render_template,request,jsonify
 from utils import db
@@ -15,6 +17,8 @@ import os
 import random
 import datetime
 from bson import ObjectId
+from metaforge.services.order_dates import absolute_date, delivery_window
+from metaforge.services.vehicle_availability import available_at, available_hours
 
 from ..result.paintGantt import paintGantt
 
@@ -25,8 +29,127 @@ _kdcea_state = {
     'status': 'idle',   # idle | running | completed | failed | cancelled
     'message': '',
     'thread': None,
+    'generation': 0,  # 每次启动/取消递增，旧后台任务看到过期 generation 立即退出
 }
-_kdcea_lock = threading.Lock()
+_kdcea_lock = threading.RLock()
+_kdcea_request_lock = threading.Lock()
+_kdcea_cancel = threading.Event()
+
+
+def _kdcea_cancelled(generation=None):
+    # 仅用 generation：取消会递增 generation；避免 Event 残留导致新求解一启动就被判定取消
+    if generation is None:
+        return False
+    with _kdcea_lock:
+        return generation != _kdcea_state.get('generation')
+
+
+def _mark_order_flow_cancelled():
+    try:
+        from metaforge.services.order_flow import service as _flow_service
+        f = _flow_service()
+        if f:
+            f.db.order_flow_programs.update_many(
+                {'status': 'calculating'},
+                {'$set': {'status': 'cancelled', 'message': '用户取消求解'}},
+            )
+    except Exception:
+        pass
+
+
+def _single_kdcea_request(fn):
+    @wraps(fn)
+    def guarded(*args, **kwargs):
+        if not _kdcea_request_lock.acquire(blocking=False):
+            return jsonify({'success': False, 'message': '正在准备订单计算，请稍后'}), 409
+        try:
+            with _kdcea_lock:
+                # Excel inputs and native solver globals are shared. Wait for
+                # cancelled workers to exit before allowing another run.
+                thread = _kdcea_state.get('thread')
+                if thread and thread.is_alive():
+                    return jsonify({'success': False, 'message': '订单计算尚未结束或正在停止，请稍后再操作'}), 409
+                if _kdcea_state.get('status') == 'running':
+                    _kdcea_state['status'] = 'idle'
+                    _kdcea_state['thread'] = None
+            return fn(*args, **kwargs)
+        finally:
+            _kdcea_request_lock.release()
+    return guarded
+
+
+@schePage.route('/schedulePage/history', methods=['GET'])
+def supply_history_list():
+    from metaforge.services.supply_history import catalog
+    try:
+        return jsonify(catalog(int(request.args.get('page', 1)), int(request.args.get('page_size', 20)), request.args.get('keyword', '')))
+    except ValueError as exc:
+        return jsonify({'message': str(exc)}), 422
+
+
+@schePage.route('/schedulePage/history/<key>', methods=['GET'])
+def supply_history_detail(key):
+    from metaforge.services.supply_history import detail
+    try:
+        return jsonify(detail(key))
+    except ValueError as exc:
+        return jsonify({'message': str(exc)}), 422
+
+
+@schePage.route('/schedulePage/history/archive-current', methods=['POST'])
+@_single_kdcea_request
+def supply_history_archive_current():
+    """One-time recovery uses persisted optimizer inputs, never today's parameters."""
+    from metaforge.services import supply_history, order_flow
+    import hashlib
+    try:
+        program = order_flow.current()
+        if not program or program.get('status') != 'ready':
+            raise ValueError('缺少已保存计划起点，不能可靠归档现有结果')
+        ok, error = _ensure_read_ep_loaded()
+        if not ok:
+            raise ValueError(error)
+        folder = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'result', 'excel')
+        with open(os.path.join(folder, 'last_batch_order_ids.json'), encoding='utf-8') as stream:
+            ids = [str(i) for i in json.load(stream)]
+        if set(ids) != {str(o['order_id']) for o in program['orders']}:
+            raise ValueError('现有结果与已保存订单不一致，不能混合归档')
+        demand = pd.read_excel(os.path.join(folder, 'retailsneed.xlsx'), header=None).to_numpy(dtype=float)
+        other = pd.read_excel(os.path.join(folder, 'other.xlsx'), header=None).to_numpy(dtype=float)
+        travel = pd.read_excel(os.path.join(folder, 'traveltime.xlsx'), header=None).to_numpy(dtype=float)
+        products = sorted(db.fetch_all('productinf', {}), key=lambda p: str(p['product_id']))
+        vehicles = sorted(db.fetch_all('vehicleinf', {}), key=lambda v: str(v['vehicle_id']))
+        if demand.shape != (len(ids), len(products) + 2) or sum(np.isfinite(other[:, 3])) != len(vehicles):
+            raise ValueError('现有结果缺少可确认的产品或车辆身份，不能自动补存')
+        for index, product in enumerate(products):
+            product.update(takt=other[index, 0], pc=other[index, 1], pallet=other[index, 2])
+        for index, vehicle in enumerate(vehicles):
+            vehicle.update(capacity=other[index, 3], constcost=other[index, 4], varcost=other[index, 5])
+        origin = absolute_date(program['origin_at'])
+        by_id = {str(o['order_id']): o for o in program['orders']}
+        pairs, items = [], {}
+        for index, oid in enumerate(ids):
+            pairs.append((oid, dict(customer_id=by_id[oid]['customer_id'],
+                order_time_start=origin + datetime.timedelta(hours=float(demand[index, -2])),
+                order_time_end=origin + datetime.timedelta(hours=float(demand[index, -1])))))
+            items[oid] = [dict(product_id=p['product_id'], quantity=int(demand[index, j]))
+                          for j, p in enumerate(products) if demand[index, j] > 0]
+        metrics_file = os.path.join(os.path.dirname(folder), 'metrics.json')
+        with open(metrics_file, encoding='utf-8') as stream:
+            solver = json.load(stream)
+        inputs = supply_history.input_snapshot(pairs, items, products, vehicles, db.fetch_all('customerinfo', {}), travel, origin, solver)
+        from ..result.paintGantt import conculate
+        metrics = readEP.getEp()
+        solutions, selected = supply_history.decoded_solutions(metrics, conculate, inputs)
+        if not np.allclose(np.asarray(program['selection']['objectives']), metrics[selected - 1, :2]):
+            raise ValueError('现有Pareto结果与已保存计划不一致，不能自动补存')
+        raw = b''.join(open(os.path.join(folder, name), 'rb').read() for name in ('retailsneed.xlsx', 'traveltime.xlsx', 'other.xlsx'))
+        raw += open(readEP.EP_PATH, 'rb').read() + origin.isoformat().encode()
+        key = 'existing-' + hashlib.sha256(raw).hexdigest()[:32]
+        created = datetime.datetime.fromtimestamp(os.path.getmtime(metrics_file), datetime.timezone.utc)
+        return jsonify(supply_history.save(inputs, solutions, selected, key=key, created_at=created, provenance='existing_result'))
+    except (ValueError, KeyError, OSError) as exc:
+        return jsonify({'message': str(exc)}), 422
 
 
 def _ensure_demo_data():
@@ -262,48 +385,18 @@ def _next_order_id():
     return f"{prefix}{seq:04d}"
 
 
-def _to_float_or_none(v):
-    if v is None or v == '':
-        return None
-    try:
-        return float(v)
-    except (TypeError, ValueError):
-        return None
-
-
 def _parse_datetime_or_none(v):
-    """解析 datetime-local/ISO 字符串，失败返回 None。"""
-    if v is None or v == '':
-        return None
-    s = str(v).strip()
-    if not s:
-        return None
-    s = s.replace('Z', '')
+    """API 日期统一为北京时间；数值偏移不再属于订单输入。"""
     try:
-        return datetime.datetime.fromisoformat(s)
-    except ValueError:
-        pass
-    for fmt in ('%Y-%m-%d %H:%M', '%Y-%m-%d %H:%M:%S'):
-        try:
-            return datetime.datetime.strptime(s, fmt)
-        except ValueError:
-            continue
-    return None
+        return absolute_date(v)
+    except (ValueError, TypeError):
+        return None
 
 
 def _infer_delivery_time_type(start, end, explicit_mode=None):
-    """
-    返回 numeric | datetime | None。
-    explicit_mode 仅允许 numeric/datetime，非法值会被忽略并走自动识别。
-    """
-    mode = str(explicit_mode).strip().lower() if explicit_mode is not None else ''
-    if mode in ('numeric', 'datetime'):
-        return mode
-    is_numeric = (_to_float_or_none(start) is not None) and (_to_float_or_none(end) is not None)
-    if is_numeric:
-        return 'numeric'
+    """只接受绝对交付日期；迁移脚本处理旧数值窗口。"""
     is_datetime = (_parse_datetime_or_none(start) is not None) and (_parse_datetime_or_none(end) is not None)
-    if is_datetime:
+    if is_datetime and explicit_mode in (None, '', 'datetime'):
         return 'datetime'
     return None
 
@@ -376,10 +469,13 @@ def optimization_summary():
             batch_order_count = 0
 
     pareto_count = 0
+    pareto_point_count = 0
     ep_ok, ep_err = _ensure_read_ep_loaded()
     if ep_ok:
         try:
-            pareto_count = int(readEP.getEp().shape[0])
+            ep = readEP.getEp()
+            pareto_count = int(ep.shape[0])
+            pareto_point_count = len({(float(row[0]), float(row[1])) for row in ep})
         except Exception:
             pareto_count = 0
 
@@ -391,6 +487,7 @@ def optimization_summary():
         'kdcea_status': kdcea_status,
         'kdcea_message': kdcea_message,
         'pareto_count': pareto_count,
+        'pareto_point_count': pareto_point_count,
         'last_run_at': last_run_at,
         'batch_order_count': batch_order_count,
         'has_results': pareto_count > 0,
@@ -736,31 +833,13 @@ def create_order():
     if not cust_id or start in (None, '') or end in (None, ''):
         return jsonify({'success': False, 'message': '缺少订单必要字段'}), 400
 
-    delivery_mode = _infer_delivery_time_type(start, end, explicit_mode=explicit_mode)
-    if delivery_mode is None:
-        return jsonify({
-            'success': False,
-            'message': '交付期限格式不正确：请同时输入纯数字（小时）或同时输入具体时间'
-        }), 400
-
-    if delivery_mode == 'numeric':
-        start_num = _to_float_or_none(start)
-        end_num = _to_float_or_none(end)
-        if start_num is None or end_num is None:
-            return jsonify({'success': False, 'message': '纯数字交付期限必须是有效数字'}), 400
-        if start_num > end_num:
-            return jsonify({'success': False, 'message': '交付期限开始值不能大于结束值'}), 400
-        normalized_start = start_num
-        normalized_end = end_num
-    else:
-        start_dt = _parse_datetime_or_none(start)
-        end_dt = _parse_datetime_or_none(end)
-        if start_dt is None or end_dt is None:
-            return jsonify({'success': False, 'message': '具体时间交付期限格式不正确'}), 400
-        if start_dt > end_dt:
-            return jsonify({'success': False, 'message': '交付期限开始时间不能晚于结束时间'}), 400
-        normalized_start = start_dt.strftime('%Y-%m-%dT%H:%M')
-        normalized_end = end_dt.strftime('%Y-%m-%dT%H:%M')
+    if explicit_mode not in (None, '', 'datetime'):
+        return jsonify({'success': False, 'message': '交付日期仅支持具体日期时间'}), 400
+    try:
+        normalized_start, normalized_end = delivery_window(start, end)
+    except ValueError as exc:
+        return jsonify({'success': False, 'message': str(exc)}), 400
+    delivery_mode = 'datetime'
 
     # 生成规则：YYMMDD + 4位序号（当天从0001开始）
     order_id = _next_order_id()
@@ -868,6 +947,7 @@ def batch_delete_orders():
 
 # API: 批量处理选中订单并导出到 Excel（retailsneed.xlsx）
 @schePage.route('/schedulePage/orders/batch_process', methods=['POST'])
+@_single_kdcea_request
 def batch_process_orders():
     data = request.get_json() or {}
     order_ids = data.get('order_ids', [])
@@ -956,26 +1036,30 @@ def batch_process_orders():
         # 若一个有效订单都没有找到，直接返回错误，避免生成空Excel
         if not valid_orders:
             return jsonify({'success': False, 'message': '选中的订单在数据库中不存在，未生成文件'}), 400
+        if {oid for oid,_ in valid_orders} != set(map(str,order_ids)):
+            return jsonify({'success': False, 'message': '部分选中订单已不存在，请刷新后重新选择'}), 400
 
-        # 校验选中订单交付期限类型必须一致
-        delivery_modes = []
+        from metaforge.services.supply_validation import validate_solver_inputs
+        from metaforge.services.order_flow import enabled as _flow_enabled, service
+        try:
+            vehicles = db.fetch_all('vehicleinf', {}) or []
+            validate_solver_inputs(valid_orders, order_items_map, products, vehicles)
+            bom_snapshot=None
+            if _flow_enabled():
+                from metaforge.services.product_bom import freeze
+                bom_snapshot=freeze(service(),sorted({str(i['product_id']) for values in order_items_map.values() for i in values}))
+        except ValueError as exc:
+            return jsonify({'success': False, 'error_code': 'invalid_solver_input', 'message': str(exc)}), 400
+
+        # 所有订单使用绝对交付窗口，算法内部才换算为小时偏移。
         for _, order in valid_orders:
-            mode = _resolve_order_delivery_type(order)
-            if mode is None:
+            if _resolve_order_delivery_type(order) != 'datetime':
                 return jsonify({
                     'success': False,
                     'error_code': 'invalid_delivery_time',
-                    'message': '选中的订单存在无法识别的交付期限格式，请修正后重试'
+                    'message': '订单交付日期须为具体日期时间；旧相对时间订单请先完成日期迁移'
                 }), 400
-            delivery_modes.append(mode)
-        uniq_modes = set(delivery_modes)
-        if len(uniq_modes) != 1:
-            return jsonify({
-                'success': False,
-                'error_code': 'mixed_delivery_time_type',
-                'message': '批量处理只允许选择同一种交付期限形式的订单（纯数字或具体时间）'
-            }), 400
-        batch_delivery_mode = delivery_modes[0]
+        batch_delivery_mode = 'datetime'
 
         # 按订单顺序提取零售商（customer_id），并检查是否重复
         retailer_order = [str((o.get('customer_id') or '')) for _, o in valid_orders]
@@ -1058,68 +1142,39 @@ def batch_process_orders():
             traceback.print_exc()
             return jsonify({'success': False, 'message': '读取旅行时间矩阵失败：' + str(e_mat)}), 500
 
-        # 根据 product_id 生成最终的列顺序（升序）
-        def _pid_sort_key(pid: str):
-            # 优先按能否转成数字排序，避免 '10' < '2' 这种字符串顺序问题
-            try:
-                return (0, int(pid))
-            except Exception:
-                return (1, pid)
-
-        product_ids = sorted(product_meta.keys(), key=_pid_sort_key)
+        # Same column order as other.xlsx and the frozen input snapshot.
+        product_ids = sorted(product_meta.keys())
         product_names = [product_meta[pid]['name'] for pid in product_ids]
 
         # 构建行数据
         rows = []
-        schedule_start_dt = None
-        if batch_delivery_mode == 'datetime':
-            if schedule_start_raw in (None, ''):
-                return jsonify({
-                    'success': False,
-                    'error_code': 'schedule_start_required',
-                    'message': '当前订单为“具体时间”交付期限，请先输入排程开始时间。请确保排程开始时间早于所有订单交付期限，并留足生产时间。'
-                }), 400
-            schedule_start_dt = _parse_datetime_or_none(schedule_start_raw)
-            if schedule_start_dt is None:
-                return jsonify({
-                    'success': False,
-                    'error_code': 'schedule_start_invalid',
-                    'message': '排程开始时间格式错误，请使用 YYYY-MM-DDTHH:MM'
-                }), 400
+        if schedule_start_raw in (None, ''):
+            return jsonify({'success': False, 'error_code': 'schedule_start_required',
+                            'message': '请设置计划开始时间，须早于交付窗口并留足生产时间。'}), 400
+        schedule_start_dt = _parse_datetime_or_none(schedule_start_raw)
+        if schedule_start_dt is None:
+            return jsonify({'success': False, 'error_code': 'schedule_start_invalid',
+                            'message': '计划开始时间须为具体日期时间'}), 400
 
         for oid, order in valid_orders:
             start = order.get('order_time_start', '')
             end = order.get('order_time_end', '')
             items = order_items_map.get(oid, [])
-            qty_map = {str(it.get('product_id')): int(it.get('quantity') or 0) for it in items if it.get('product_id') is not None}
+            qty_map = {}
+            for it in items:
+                pid = str(it['product_id'])
+                qty_map[pid] = qty_map.get(pid, 0) + int(it['quantity'])
 
-            if batch_delivery_mode == 'numeric':
-                start_num = _to_float_or_none(start)
-                end_num = _to_float_or_none(end)
-                if start_num is None or end_num is None:
-                    return jsonify({
-                        'success': False,
-                        'error_code': 'invalid_delivery_time',
-                        'message': f'订单 {oid} 的纯数字交付期限无效'
-                    }), 400
-                t_start, t_end = start_num, end_num
-            else:
-                start_dt = _parse_datetime_or_none(start)
-                end_dt = _parse_datetime_or_none(end)
-                if start_dt is None or end_dt is None:
-                    return jsonify({
-                        'success': False,
-                        'error_code': 'invalid_delivery_time',
-                        'message': f'订单 {oid} 的具体时间交付期限无效'
-                    }), 400
-                if schedule_start_dt >= start_dt or schedule_start_dt >= end_dt:
-                    return jsonify({
-                        'success': False,
-                        'error_code': 'schedule_start_too_late',
-                        'message': '排程开始时间必须早于所有订单交付期限，并留足生产时间。'
-                    }), 400
-                t_start = round((start_dt - schedule_start_dt).total_seconds() / 3600.0, 6)
-                t_end = round((end_dt - schedule_start_dt).total_seconds() / 3600.0, 6)
+            start_dt = _parse_datetime_or_none(start)
+            end_dt = _parse_datetime_or_none(end)
+            if start_dt is None or end_dt is None or start_dt > end_dt:
+                return jsonify({'success': False, 'error_code': 'invalid_delivery_time',
+                                'message': f'订单 {oid} 的交付日期无效'}), 400
+            if schedule_start_dt >= start_dt:
+                return jsonify({'success': False, 'error_code': 'schedule_start_too_late',
+                                'message': '计划开始时间须早于交付窗口，并留足生产时间。'}), 400
+            t_start = round((start_dt - schedule_start_dt).total_seconds() / 3600.0, 6)
+            t_end = round((end_dt - schedule_start_dt).total_seconds() / 3600.0, 6)
 
             row = [qty_map.get(pid, 0) for pid in product_ids] + [t_start, t_end]
             rows.append(row)
@@ -1192,8 +1247,8 @@ def batch_process_orders():
                 except (TypeError, ValueError):
                     return np.nan
 
-            all_products = db.fetch_all('productinf', {}) or []
-            all_vehicles = db.fetch_all('vehicleinf', {}) or []
+            all_products = list(products)
+            all_vehicles = list(vehicles)
             all_products.sort(key=lambda p: str(p.get('product_id') or ''))
             all_vehicles.sort(key=lambda v: str(v.get('vehicle_id') or ''))
             n_p, n_v = len(all_products), len(all_vehicles)
@@ -1205,10 +1260,11 @@ def batch_process_orders():
                 takt = _num(p.get('takt'), float)
                 pc = _num(p.get('pc'), float)
                 pallet = _num(p.get('pallet'), float)
-                capacity = _num(v.get('capacity'), int)
-                constcost = _num(v.get('constcost'), int)
-                varcost = _num(v.get('varcost'), int)
-                other_rows.append([takt, pc, pallet, capacity, constcost, varcost])
+                capacity = _num(v.get('capacity'), float)
+                constcost = _num(v.get('constcost'), float)
+                varcost = _num(v.get('varcost'), float)
+                release_hours = available_hours(v, schedule_start_dt) if v else np.nan
+                other_rows.append([takt, pc, pallet, capacity, constcost, varcost, release_hours])
             df_other = pd.DataFrame(other_rows)
             df_other.to_excel(other_path, index=False, header=False)
         except Exception as e_other:
@@ -1234,7 +1290,21 @@ def batch_process_orders():
             pass
 
         # 三个 Excel 均生成成功后，在后台线程中调用 KDCEA（避免阻塞响应）
-        def _run_kdcea():
+        from metaforge.services import supply_history
+        from metaforge.services.supply_params import get_solver_settings
+        _solver = get_solver_settings()
+        solver_parameters = dict(
+            seed=int(_solver.get('seed') or 42),
+            run_id=int(datetime.datetime.now().timestamp()),
+            max_iteration=int(_solver.get('max_iteration') or os.getenv('SCHEDULETOOL_ITERATIONS', '50')),
+            population_num=int(_solver.get('population_num') or os.getenv('SCHEDULETOOL_POPULATION', '500')),
+            max_seconds=float(os.getenv('SCHEDULETOOL_MAX_SECONDS', '120')),
+        )
+        frozen_inputs = supply_history.input_snapshot(valid_orders, order_items_map, all_products, all_vehicles,
+            db.fetch_all('customerinfo', {}), matrix_rows, schedule_start_dt, solver_parameters)
+        if bom_snapshot is not None:frozen_inputs['product_boms']=bom_snapshot
+        history_key = uuid4().hex
+        def _run_kdcea(generation):
             with _kdcea_lock:
                 _kdcea_state['status'] = 'running'
                 _kdcea_state['message'] = '正在求解生产调度优化...'
@@ -1244,14 +1314,25 @@ def batch_process_orders():
                     pass
 
                 args = _KDCEAArgs()
+                args.cancel_check = lambda: _kdcea_cancelled(generation)
                 # KDCEA 读取 instance 下的三个 Excel，结果输出到 result 目录
                 args.instance = out_dir
                 args.outdir = os.path.join(base_dir, 'result')
                 # 设置随机种子
-                args.seed = 42
-                args.run_id = int(datetime.datetime.now().timestamp())
-
-                KDCEA(args)
+                args.seed = solver_parameters['seed']
+                args.run_id = solver_parameters['run_id']
+                args.max_iteration = solver_parameters['max_iteration']
+                args.population_num = solver_parameters['population_num']
+                args.max_seconds = solver_parameters['max_seconds']
+                def progress(iteration, total):
+                    with _kdcea_lock:
+                        if _kdcea_state.get('generation') == generation:
+                            _kdcea_state['message'] = f'正在优化订单计划：{iteration}/{total}轮（限时{args.max_seconds:g}秒）'
+                args.progress_callback = progress
+                run_metrics = KDCEA(args)
+                frozen_inputs['parameters']['solver_result'] = run_metrics
+                if _kdcea_cancelled(generation):
+                    raise InterruptedError('求解已取消')
                 # 求解完成，强制重新加载 EP 数据供 Pareto 展示使用
                 try:
                     from ..result import readEP as _readEP
@@ -1263,11 +1344,72 @@ def batch_process_orders():
                     _pg_reload()
                 except Exception:
                     pass
+                from ..result.paintGantt import conculate
                 with _kdcea_lock:
-                    if _kdcea_state['status'] == 'cancelled':
+                    if _kdcea_state.get('generation') == generation:
+                        _kdcea_state['message'] = '订单优化完成，正在保存结果...'
+                frozen_solutions, selected_id = supply_history.decoded_solutions(_readEP.getEp(), conculate, frozen_inputs)
+                supply_history.save(frozen_inputs, frozen_solutions, selected_id, key=history_key)
+                with _kdcea_lock:
+                    _kdcea_state['history_id'] = history_key
+                from metaforge.services.order_flow import enabled as _flow_enabled, from_supply
+                if _flow_enabled():
+                    import numpy as _np
+                    metrics = _readEP.getEp()[:, :2]
+                    normalized = (metrics - metrics.min(axis=0)) / _np.maximum(_np.ptp(metrics, axis=0), 1e-9)
+                    selected = selected_id - 1
+                    if metrics[selected,1]>1e-7:
+                        raise ValueError('当前搜索未找到满足交期的候选方案；已保存结果供查看，请调整订单时限或资源后重算')
+                    if not supply_history.vehicle_batches_compatible(frozen_solutions[selected]['batches']):
+                        raise ValueError('当前候选存在同车发运/返场时段冲突，订单结果已保存但未下发，请增加运力或重新计算')
+                    from ..result.paintGantt import conculate
+                    _, _, windows, _, _, _, starts, ends, departures, _ = conculate(selected)
+                    batches = []
+                    for index, nodes in enumerate(windows.get('nodes') or []):
+                        order_nodes=[]
+                        for n in nodes:
+                            ni=int(n)
+                            if 0 <= ni < len(batch_ids):
+                                order_nodes.append(batch_ids[ni])
+                        if not order_nodes:
+                            continue
+                        batches.append({'order_ids':order_nodes,
+                            'vehicle_id':str(frozen_inputs['parameters']['vehicles'][int(windows['vehicle'][index])]['vehicle_id']),
+                            'production_start_h':float(_np.min(starts[:, index])), 'production_end_h':float(_np.max(ends[:, index])),
+                            'dispatch_start_h':float(_np.mean(departures['start'][index])), 'return_end_h':float(_np.max(departures['end'][index]))})
+                    if not batches:
+                        raise ValueError('优化结果未形成有效配送批次（节点为空），请检查车辆容量与订单托盘占用后重试')
+                    if _kdcea_cancelled(generation):
+                        raise InterruptedError('求解已取消')
+                    with _kdcea_lock:
+                        if _kdcea_state.get('generation') == generation:
+                            _kdcea_state['message'] = '总体计划已保存，正在生成各环节BOM需求...'
+                    def sync_progress(index, total):
+                        with _kdcea_lock:
+                            if _kdcea_state.get('generation') == generation:
+                                _kdcea_state['message'] = f'总体计划已保存，正在生成第{index}/{total}批需求...'
+                    from_supply(batch_ids, schedule_start_dt, batches, {'algorithm':'KDCEA','solution_index':selected,'objectives':metrics[selected].tolist(),'history_id':history_key},
+                                cancel_check=lambda: _kdcea_cancelled(generation), progress_callback=sync_progress, source_inputs=frozen_inputs)
+                with _kdcea_lock:
+                    if _kdcea_cancelled(generation) or _kdcea_state['status'] == 'cancelled':
+                        _kdcea_state['status'] = 'cancelled'
+                        _kdcea_state['message'] = '已取消'
+                        if _kdcea_state.get('generation') == generation:
+                            _kdcea_state['thread'] = None
                         return
                     _kdcea_state['status'] = 'completed'
-                    _kdcea_state['message'] = '求解完成'
+                    _kdcea_state['message'] = '总体计划与BOM需求已保存，请到各子系统关联并排程' if _flow_enabled() else '求解完成'
+                    if run_metrics and run_metrics.get('stop_reason') == 'time_limit':
+                        _kdcea_state['message'] += '（已达求解限时，保留当前最佳方案）'
+                    if _kdcea_state.get('generation') == generation:
+                        _kdcea_state['thread'] = None
+            except InterruptedError:
+                with _kdcea_lock:
+                    _kdcea_state['status'] = 'cancelled'
+                    _kdcea_state['message'] = '已取消'
+                    if _kdcea_state.get('generation') == generation:
+                        _kdcea_state['thread'] = None
+                _mark_order_flow_cancelled()
             except Exception as e:
                 import traceback
                 traceback.print_exc()
@@ -1275,19 +1417,34 @@ def batch_process_orders():
                 if ('n_samples' in err_text) and ('n_clusters' in err_text):
                     err_text = '当前用于聚类的样本数（订单+工厂）需 >= 车辆数，请减少车辆数或增加订单后重试。'
                 with _kdcea_lock:
-                    if _kdcea_state['status'] != 'cancelled':
+                    if _kdcea_cancelled(generation) or _kdcea_state['status'] == 'cancelled':
+                        _kdcea_state['status'] = 'cancelled'
+                        _kdcea_state['message'] = '已取消'
+                    elif _kdcea_state.get('generation') == generation:
                         _kdcea_state['status'] = 'failed'
-                        _kdcea_state['message'] = err_text
+                        _kdcea_state['message'] = (f'订单结果已保存到数据中心；需求生成失败：{err_text}'
+                            if _kdcea_state.get('history_id') == history_key else err_text)
+                    if _kdcea_state.get('generation') == generation:
+                        _kdcea_state['thread'] = None
                 try:
                     print(f"[batch_process] KDCEA 运行异常: {err_text}")
                 except Exception:
                     pass
+            finally:
+                with _kdcea_lock:
+                    if _kdcea_state.get('thread') is threading.current_thread():
+                        _kdcea_state['thread'] = None
 
         with _kdcea_lock:
-            _kdcea_state['status'] = 'idle'
-            _kdcea_state['message'] = ''
-        t = threading.Thread(target=_run_kdcea, daemon=True)
-        _kdcea_state['thread'] = t
+            _kdcea_cancel.clear()
+            _kdcea_state['generation'] = int(_kdcea_state.get('generation') or 0) + 1
+            generation = _kdcea_state['generation']
+            _kdcea_state['status'] = 'running'
+            _kdcea_state['message'] = '正在求解生产调度优化...'
+            _kdcea_state.pop('history_id', None)
+        t = threading.Thread(target=_run_kdcea, args=(generation,), daemon=True)
+        with _kdcea_lock:
+            _kdcea_state['thread'] = t
         t.start()
 
         return jsonify({
@@ -1310,18 +1467,24 @@ def kdcea_status():
         return jsonify({
             'status': _kdcea_state['status'],
             'message': _kdcea_state['message'],
+            'history_id': _kdcea_state.get('history_id'),
         })
 
 
 # API: 取消 KDCEA 运行
 @schePage.route('/schedulePage/kdcea_cancel', methods=['POST'])
 def kdcea_cancel():
+    """请求停止旧任务；退出前保留占位，避免覆盖共享输入与结果。"""
     with _kdcea_lock:
-        if _kdcea_state['status'] != 'running':
-            return jsonify({'success': False, 'message': '当前没有正在运行的求解任务'})
+        _kdcea_cancel.set()
+        _kdcea_state['generation'] = int(_kdcea_state.get('generation') or 0) + 1
         _kdcea_state['status'] = 'cancelled'
         _kdcea_state['message'] = '已取消'
-    return jsonify({'success': True})
+        # 立即清掉取消旗标，避免后续新任务误判；旧任务靠 generation 退出
+        _kdcea_cancel.clear()
+    # Mongo 清理不阻塞取消响应
+    threading.Thread(target=_mark_order_flow_cancelled, daemon=True).start()
+    return jsonify({'success': True, 'message': '已取消'})
 
 
 # API: 获取当前被批量处理的订单列表（与订单管理页展示结构一致，供大屏展示用）
@@ -1379,9 +1542,10 @@ def _load_batch_orders_from_seed_excel(order_ids):
                 'order_id': oid_int,
                 'order_number': oid_int,
                 'customer_id': cid,
-                'order_startdate': meta.get('order_time_start'),
-                'order_enddate': meta.get('order_time_end'),
-                'delivery_time_type': 'numeric',
+                # Original Excel examples have a documented 2025-01-01 00:00 Beijing origin.
+                'order_startdate': (absolute_date('2025-01-01T00:00') + datetime.timedelta(hours=float(meta['order_time_start']))).isoformat(timespec='minutes'),
+                'order_enddate': (absolute_date('2025-01-01T00:00') + datetime.timedelta(hours=float(meta['order_time_end']))).isoformat(timespec='minutes'),
+                'delivery_time_type': 'datetime',
                 'customer_name': f'零售商{cid}' if cid else '—',
             },
             'products': items_by_order.get(oid_int, []),
@@ -1882,6 +2046,10 @@ def create_vehicle():
     constcost = data.get('constcost')
     varcost = data.get('varcost')
     vid = str(data.get('vehicle_id') or '').strip()
+    try:
+        release_at = available_at(data.get('available_at'))
+    except ValueError:
+        return jsonify({'success': False, 'message': '车辆可用时间须为具体日期时间'}), 400
 
     if not name:
         return jsonify({'success': False, 'message': 'vehicle_name required'}), 400
@@ -1902,6 +2070,7 @@ def create_vehicle():
             'constcost': int(constcost) if constcost not in (None, '') else None,
             'varcost': int(varcost) if varcost not in (None, '') else None
         }
+        doc['available_at'] = release_at
         db.create('vehicleinf', doc)
         return jsonify({'success': True, 'vehicle_id': vid}), 201
     except Exception as e:
@@ -1924,6 +2093,11 @@ def update_vehicle(vehicle_id):
     update_data = {}
     if 'vehicle_name' in data:
         update_data['vehicle_name'] = data.get('vehicle_name')
+    if 'available_at' in data:
+        try:
+            update_data['available_at'] = available_at(data.get('available_at'))
+        except ValueError:
+            return jsonify({'success': False, 'message': '车辆可用时间须为具体日期时间'}), 400
     if 'capacity' in data:
         try:
             update_data['capacity'] = int(data.get('capacity')) if data.get('capacity') != '' else None
@@ -1966,10 +2140,173 @@ def delete_vehicle(vehicle_id):
     return jsonify({'success': True, 'message': 'deleted'})
 
 
-# @schePage.route('/schedulePage/delete_order/<order_id>', methods=['DELETE'])
-# def delete_order(order_id):
-#     # 已在上方定义带异常处理的同名视图，保留上面的实现以避免重复路由注册
-#     # 这个占位函数不会被注册（已删除），保留此处仅作说明
-#     return jsonify({'success': True, 'message': 'duplicate handler removed'})
+def _replace_vehicles(vehicles):
+    db.delete_many('vehicleinf', {})
+    created = []
+    for index, row in enumerate(vehicles or [], 1):
+        vid = str(row.get('vehicle_id') or index)
+        doc = {
+            'vehicle_id': vid,
+            'vehicle_name': str(row.get('vehicle_name') or f'配送车{vid}'),
+            'available_at': available_at(row.get('available_at')),
+            'availability_note': row.get('availability_note') or '',
+            'capacity': int(float(row.get('capacity') or 20)),
+            'constcost': int(float(row.get('constcost') or row.get('fixed_cost') or 1000)),
+            'varcost': int(float(row.get('varcost') or row.get('variable_cost') or 10)),
+        }
+        db.create('vehicleinf', doc)
+        # insert_one 会原地写入 ObjectId，响应前剥掉
+        created.append({k: v for k, v in doc.items() if k not in ('_id', 'created_at', 'updated_at')})
+    return created
+
+
+def _apply_products(products):
+    updated = 0
+    for row in products or []:
+        pid = row.get('product_id')
+        if pid is None or pid == '':
+            continue
+        patch = {}
+        if row.get('product_name') not in (None, ''):
+            patch['product_name'] = row.get('product_name')
+        if row.get('takt') not in (None, ''):
+            patch['takt'] = float(row.get('takt'))
+        if row.get('pc') not in (None, ''):
+            patch['pc'] = float(row.get('pc'))
+        if row.get('pallet') not in (None, ''):
+            patch['pallet'] = float(row.get('pallet'))
+        if not patch:
+            continue
+        db.update('productinf', {'product_id': pid}, patch)
+        # also try string id
+        if str(pid) != pid:
+            db.update('productinf', {'product_id': str(pid)}, patch)
+        updated += 1
+    return updated
+
+
+@schePage.route('/schedulePage/solver-settings', methods=['GET'])
+def get_solver_settings_api():
+    from metaforge.services.supply_params import get_solver_settings
+    return jsonify(get_solver_settings())
+
+
+@schePage.route('/schedulePage/solver-settings', methods=['PUT'])
+def put_solver_settings_api():
+    from metaforge.services.supply_params import save_solver_settings
+    try:
+        return jsonify(save_solver_settings(request.get_json() or {}))
+    except (TypeError, ValueError) as exc:
+        return jsonify({'success': False, 'message': str(exc)}), 400
+
+
+@schePage.route('/schedulePage/param-presets', methods=['GET'])
+def list_param_presets():
+    from metaforge.services.supply_params import list_presets
+    return jsonify({'records': list_presets()})
+
+
+@schePage.route('/schedulePage/param-presets', methods=['POST'])
+def create_param_preset():
+    from metaforge.services.supply_params import save_preset
+    try:
+        body = request.get_json() or {}
+        if not body.get('vehicles'):
+            body['vehicles'] = db.fetch_all('vehicleinf', {}) or []
+        if not body.get('products'):
+            body['products'] = db.fetch_all('productinf', {}) or []
+        if not body.get('solver'):
+            from metaforge.services.supply_params import get_solver_settings
+            body['solver'] = get_solver_settings()
+        return jsonify(save_preset(body)), 201
+    except ValueError as exc:
+        return jsonify({'success': False, 'message': str(exc)}), 400
+
+
+@schePage.route('/schedulePage/param-presets/<preset_id>', methods=['PUT'])
+def update_param_preset(preset_id):
+    from metaforge.services.supply_params import save_preset
+    try:
+        return jsonify(save_preset(request.get_json() or {}, preset_id=preset_id))
+    except ValueError as exc:
+        return jsonify({'success': False, 'message': str(exc)}), 400
+
+
+@schePage.route('/schedulePage/param-presets/<preset_id>', methods=['DELETE'])
+def delete_param_preset(preset_id):
+    from metaforge.services.supply_params import delete_preset
+    try:
+        delete_preset(preset_id)
+        return jsonify({'success': True})
+    except ValueError as exc:
+        return jsonify({'success': False, 'message': str(exc)}), 404
+
+
+@schePage.route('/schedulePage/param-presets/<preset_id>/apply', methods=['POST'])
+def apply_param_preset(preset_id):
+    from metaforge.services.supply_params import get_preset, save_solver_settings
+    try:
+        preset = get_preset(preset_id)
+        vehicles = _replace_vehicles(preset.get('vehicles') or [])
+        updated = _apply_products(preset.get('products') or [])
+        solver = save_solver_settings(preset.get('solver') or {})
+        return jsonify({'success': True, 'vehicles': vehicles, 'products_updated': updated, 'solver': solver, 'preset': preset})
+    except ValueError as exc:
+        return jsonify({'success': False, 'message': str(exc)}), 404
+
+
+@schePage.route('/schedulePage/recommend-params', methods=['GET'])
+def recommend_params():
+    """按数据中心计划或手工台数生成推荐车辆/求解器（不落库，前端可再改）。"""
+    from metaforge.services.supply_params import recommend, recommend_from_history
+    history_id = (request.args.get('history_id') or '').strip()
+    try:
+        if history_id:
+            return jsonify(recommend_from_history(history_id))
+        units = int(request.args.get('units') or 10)
+        products = db.fetch_all('productinf', {}) or []
+        pallet = max([float(p.get('pallet') or 1) for p in products], default=1.0)
+        return jsonify(recommend(units=units, pallet=pallet))
+    except (ValueError, TypeError) as exc:
+        return jsonify({'success': False, 'message': str(exc)}), 400
+
+
+@schePage.route('/schedulePage/recommend-params/apply', methods=['POST'])
+def apply_recommend_params():
+    """应用推荐（或前端改过的车辆/求解器）到现行表。"""
+    from metaforge.services.supply_params import save_solver_settings
+    body = request.get_json() or {}
+    try:
+        vehicles = _replace_vehicles(body.get('vehicles') or [])
+        updated = _apply_products(body.get('products') or [])
+        solver = save_solver_settings(body.get('solver') or {})
+        return jsonify({'success': True, 'vehicles': vehicles, 'products_updated': updated, 'solver': solver, 'note': body.get('note') or ''})
+    except (TypeError, ValueError) as exc:
+        return jsonify({'success': False, 'message': str(exc)}), 400
+
+
+@schePage.route('/schedulePage/history/save-config', methods=['POST'])
+def save_config_to_history():
+    """实验配置页：保存当前车辆/产品/求解器快照到数据中心。"""
+    from metaforge.services.supply_params import save_config_snapshot, get_solver_settings
+    body = request.get_json() or {}
+    name = str(body.get('name') or '').strip() or None
+    try:
+        vehicles = db.fetch_all('vehicleinf', {}) or []
+        products = db.fetch_all('productinf', {}) or []
+        solver = get_solver_settings()
+        record = save_config_snapshot(
+            name=name or '实验配置 ' + datetime.datetime.now().strftime('%Y%m%d %H%M%S'),
+            vehicles=vehicles,
+            products=products,
+            solver=solver,
+            order_ids=body.get('order_ids') or [],
+            units=int(body.get('units') or 0),
+            history_id=body.get('history_id'),
+            note=str(body.get('note') or '实验配置页手动保存'),
+        )
+        return jsonify({'success': True, 'mode': 'config_snapshot', 'record': record})
+    except Exception as exc:
+        return jsonify({'success': False, 'message': str(exc)}), 422
 
 

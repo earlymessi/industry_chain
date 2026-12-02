@@ -1,4 +1,5 @@
 <template>
+  <OrderFlowBar stage="production" @context="loadOrderFlow" @associated="associateOrderFlow" />
   <el-row :gutter="12">
     <el-col :lg="16" :md="24">
       <el-card shadow="never">
@@ -51,6 +52,7 @@
         </div>
 
         <div v-else>
+          <el-alert v-if="orderLinked" title="机台、工时为初始推荐，可在此修改；保存后采用你的生产配置。" type="info" :closable="false" style="margin-bottom:10px" />
           <div class="toolbar toolbar-lite">
             <el-button size="small" @click="loadTemplate">加载示例</el-button>
             <el-button size="small" type="primary" plain @click="addJob">添加工单</el-button>
@@ -90,10 +92,8 @@
                   </div>
                   <div class="job-field job-field-due">
                     <span class="field-label">交期</span>
-                    <el-input-number
+                    <BusinessDateInput
                       v-model="job.due_date"
-                      :min="0"
-                      :step="1"
                       size="small"
                       controls-position="right"
                       placeholder="自动"
@@ -104,6 +104,7 @@
                     <span class="field-label">数量</span>
                     <el-input-number
                       v-model="job.quantity"
+                      :disabled="orderLinked"
                       :min="1"
                       :step="1"
                       size="small"
@@ -130,7 +131,7 @@
                     <span class="cell-name">工序名称</span>
                     <span class="cell-mach">首选机台</span>
                     <span class="cell-alt">候选机台</span>
-                    <span class="cell-dur">加工时长</span>
+                    <span class="cell-dur">加工时长（分钟/批）</span>
                     <span class="cell-act">操作</span>
                   </div>
                   <div v-for="(row, tIndex) in job.tasks" :key="tIndex" class="task-item">
@@ -156,15 +157,16 @@
                       </div>
                       <div class="cell-dur">
                         <div class="duration-inline">
-                          <el-input-number
+                          <BusinessTimeInput
                             v-model="row.duration"
-                            :min="1"
+                            :min="0.000001"
+                            :step="0.000001"
+                            :precision="6"
                             size="small"
                             controls-position="right"
                             class="field-full"
-                            :disabled="isDurationAuto(row, job)"
+                            @change="row.duration_input_mode='manual'"
                           />
-                          <el-tag v-if="isDurationAuto(row, job)" type="success" size="small" effect="plain">自动计算</el-tag>
                         </div>
                       </div>
                       <div class="cell-act">
@@ -173,8 +175,8 @@
                     </div>
                     <div v-if="showTaskAdvanced" class="task-adv-row">
                       <div class="adv-field">
-                        <span class="adv-label">准备时间</span>
-                        <el-input-number
+                        <span class="adv-label">准备时间（分钟）</span>
+                        <BusinessTimeInput
                           v-model="row.setup_time"
                           :min="0"
                           :step="0.5"
@@ -185,8 +187,12 @@
                         />
                       </div>
                       <div class="adv-field">
-                        <span class="adv-label">单件工时</span>
-                        <el-input-number
+                        <span class="adv-label">AGV时间（分钟/批） <el-button v-if="row.agv_time_source==='manual'" link size="small" @click="row.agv_time_source='route';syncAgvRoutes()">按路线</el-button></span>
+                        <BusinessTimeInput v-model="row.agv_time" :min="0" size="small" controls-position="right" class="field-full" @change="(value,old)=>onAgvChange(row,job,old)" />
+                      </div>
+                      <div class="adv-field">
+                        <span class="adv-label">单件工时（分钟/件）</span>
+                        <BusinessTimeInput
                           v-model="row.unit_time"
                           :min="0"
                           :step="0.5"
@@ -200,6 +206,7 @@
                         <span class="adv-label">加工数量</span>
                         <el-input-number
                           v-model="row.quantity"
+                          :disabled="orderLinked"
                           :min="1"
                           :step="1"
                           size="small"
@@ -238,7 +245,7 @@
                 <div v-else class="data-table bom-list">
                   <div class="data-row data-row-head bom-row-cols">
                     <span class="cell-bom-mat">物料名称</span>
-                    <span class="cell-bom-qty">单件用量</span>
+                    <span class="cell-bom-qty">用量（件耗/分钟耗）</span>
                     <span class="cell-bom-mode">消耗方式</span>
                     <span class="cell-bom-act">操作</span>
                   </div>
@@ -254,12 +261,12 @@
                       </el-select>
                     </div>
                     <div class="cell-bom-qty">
-                      <el-input-number v-model="brow.quantity_per_unit" :min="0" :step="0.1" size="small" controls-position="right" class="field-full" />
+                      <el-input-number :model-value="brow.consume_mode==='per_hour' ? brow.quantity_per_unit/60 : brow.quantity_per_unit" @update:model-value="v => brow.quantity_per_unit=brow.consume_mode==='per_hour' ? v*60 : v" :min="0" :step="0.1" size="small" controls-position="right" class="field-full" />
                     </div>
                     <div class="cell-bom-mode">
                       <el-select v-model="brow.consume_mode" size="small">
                         <el-option label="开工扣料" value="job_start" />
-                        <el-option label="按小时扣料" value="per_hour" />
+                        <el-option label="按加工时长扣料" value="per_hour" />
                       </el-select>
                     </div>
                     <div class="cell-bom-act">
@@ -286,17 +293,6 @@
           <div class="ops-title">工单操作</div>
 
           <div class="ops-group">
-            <div class="ops-label">工艺路线</div>
-            <el-select v-model="selectedRoutingId" placeholder="选择模板" clearable size="small" style="width:100%">
-              <el-option v-for="r in routingTemplates" :key="r.id" :label="r.name" :value="r.id" />
-            </el-select>
-            <div class="ops-btns">
-              <el-button size="small" :disabled="!selectedRoutingId" @click="applyRoutingTemplate">套用</el-button>
-              <el-button size="small" @click="saveRoutingTemplate">保存模板</el-button>
-            </div>
-          </div>
-
-          <div class="ops-group">
             <div class="ops-label">物料 / BOM</div>
             <div class="ops-btns">
               <el-button size="small" type="warning" plain @click="checkMaterials">物料预检</el-button>
@@ -316,8 +312,8 @@
 
           <div class="ops-group">
             <div class="ops-label">工序编辑</div>
-            <el-checkbox v-model="showTaskAdvanced" size="small">显示工艺参数（准备/单件/数量）</el-checkbox>
-            <div class="ops-tip">时长可直接填；工艺参数齐全时自动计算</div>
+            <el-checkbox v-model="showTaskAdvanced" size="small">显示工艺参数（准备/AGV/单件/数量）</el-checkbox>
+            <el-button v-if="showTaskAdvanced" size="small" @click="reloadAgvRoutes">同步AGV路线时间</el-button>
           </div>
 
           <div class="ops-group">
@@ -416,7 +412,10 @@
 </template>
 
 <script setup>
+import OrderFlowBar from '../components/OrderFlowBar.vue'
+import { convertJobs, context } from '../utils/businessTime'
 import { computed, onMounted, ref, watch } from 'vue'
+import {routeAllowance,changeAgvAllowance} from '../utils/agvTiming'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '../api/client'
@@ -454,7 +453,7 @@ const savingPlan = ref(false)
 const planPoolBanner = computed(() => {
   const name = planName.value?.trim() || '未命名计划'
   const n = customJobs.value.length
-  return `正在编辑计划「${name}」${currentPlanId.value ? '' : '（请先保存入库）'} · ${n} 个工单`
+  return `正在编辑计划「${name}」${currentPlanId.value ? '' : ''} · ${n} 个工单`
 })
 
 const inputMode = ref('file')
@@ -463,6 +462,7 @@ const selectedBenchmark = ref('ft06.txt')
 
 const planName = ref('')
 const currentPlanId = ref('')
+const orderLinked = ref(false)
 const customJobs = ref([
   {
     name: '工单A',
@@ -480,8 +480,6 @@ const customJobs = ref([
   },
 ])
 
-const routingTemplates = ref([])
-const selectedRoutingId = ref('')
 const useAsyncRun = ref(true)
 const enforceMaterial = ref(true)
 const materialCatalog = ref([])
@@ -533,7 +531,7 @@ const bomTemplates = [
   },
   {
     id: 'continuous',
-    name: '连续加工 · 按小时耗钢',
+    name: '连续加工 · 按时长耗钢',
     lines: [{ material_id: 'MAT_STEEL', quantity_per_unit: 3, consume_mode: 'per_hour' }],
   },
   {
@@ -689,24 +687,27 @@ function canAutoDuration(row, job) {
 function calcTaskDuration(row, job) {
   if (!canAutoDuration(row, job)) return null
   const qty = taskEffectiveQty(row, job)
-  return Math.max(1, Math.round(Number(row.setup_time) + Number(row.unit_time) * qty))
-}
-
-function isDurationAuto(row, job) {
-  return canAutoDuration(row, job)
+  return Number((Number(row.setup_time) + Number(row.unit_time) * qty + Number(row.agv_time||0)).toFixed(8))
 }
 
 function syncTaskDuration(row, job) {
+  if(row.duration_input_mode==='manual')return
   const d = calcTaskDuration(row, job)
   if (d != null) row.duration = d
 }
 
 function onTaskTimingChange(row, job) {
+  row.duration_input_mode=canAutoDuration(row,job)?'parameters':'manual'
   syncTaskDuration(row, job)
 }
 
+const agvRoutes=ref([])
+function onAgvChange(row,job,old){row.agv_time_source='manual';row.duration_input_mode=canAutoDuration(row,job)?'parameters':'manual';changeAgvAllowance(row,job,old)}
+function syncAgvRoutes(){for(const job of customJobs.value)for(let i=1;i<job.tasks.length;i++){const row=job.tasks[i];if(row.agv_time_source==='manual')continue;const value=routeAllowance(job.tasks[i-1],row,agvRoutes.value);if(value==null)continue;const old=row.agv_time||0;if(Math.abs(old-value)<1e-10)continue;row.agv_time=value;row.agv_time_source='route';changeAgvAllowance(row,job,old)}}
+async function reloadAgvRoutes(){try{agvRoutes.value=(await api.get('/api/resources/config')).data.agv_travel_times||[];syncAgvRoutes();ElMessage.success('已同步可匹配的路线时间；替代设备按最长路线预留，手工时间保留')}catch(e){ElMessage.error(e.message)}}
+
 function syncJobTaskDurations(job) {
-  for (const t of job.tasks || []) syncTaskDuration(t, job)
+  for (const t of job.tasks || []) onTaskTimingChange(t, job)
 }
 
 function addTask(jobIdx) {
@@ -715,15 +716,18 @@ function addTask(jobIdx) {
 }
 
 function mapTaskPayload(t, job) {
-  const machineOptions = Array.isArray(t.machine_options) && t.machine_options.length
+  const machineOptions = t.machine_options_text ? parseMachineOptions(t.machine_options_text,t.machine_id) : Array.isArray(t.machine_options) && t.machine_options.length
     ? t.machine_options.map((x) => Number(x)).filter((n) => Number.isInteger(n) && n >= 0)
     : parseMachineOptions(t.machine_options_text, t.machine_id)
   const payload = {
     name: t.name,
     duration: Number(t.duration || 1),
+    duration_input_mode:t.duration_input_mode || 'manual',
     machine_id: Number.isInteger(t.machine_id) ? t.machine_id : (machineOptions[0] ?? 0),
     machine_options: machineOptions.length ? machineOptions : parseMachineOptions(t.machine_options_text, t.machine_id),
     machine_group: t.machine_group || null,
+    agv_time: Number(t.agv_time||0),
+    agv_time_source: t.agv_time_source || 'route',
   }
   const qty = t.quantity ?? job?.quantity
   if (qty != null && qty !== '') payload.quantity = Number(qty)
@@ -759,6 +763,7 @@ function buildPlanningMachines() {
 function mapJobPayload(j) {
   const job = {
     name: j.name,
+    work_order_id:j.work_order_id,
     priority: j.priority || 10,
     due_date: j.due_date ?? null,
     tasks: (j.tasks || []).map((t) => mapTaskPayload(t, j)),
@@ -776,69 +781,15 @@ function mapJobPayload(j) {
   return job
 }
 
-async function fetchRoutingTemplates() {
-  try {
-    const { data } = await api.get('/api/routing/list')
-    routingTemplates.value = data.items || []
-  } catch (e) {
-    console.warn('routing list', e)
-  }
-}
-
-async function saveRoutingTemplate() {
-  if (!customJobs.value.length) return ElMessage.warning('请先添加工单')
-  try {
-    const { value: name } = await ElMessageBox.prompt('请输入工艺路线模板名称', '保存路线', {
-      confirmButtonText: '保存',
-      cancelButtonText: '取消',
-    })
-    if (!name) return
-    const first = customJobs.value[0]
-    const tasks = (first.tasks || []).map((t) => mapTaskPayload(t, first))
-    const { data } = await api.post('/api/routing/save', { name, description: `来自工单 ${first.name}`, tasks })
-    if (data?.status === 'success') {
-      ElMessage.success('路线模板已保存')
-      await fetchRoutingTemplates()
-      selectedRoutingId.value = data.id
-    }
-  } catch (e) {
-    if (e !== 'cancel') ElMessage.error(`保存失败: ${e}`)
-  }
-}
-
-function applyRoutingTemplate() {
-  const tpl = routingTemplates.value.find((r) => r.id === selectedRoutingId.value)
-  if (!tpl?.tasks?.length) return ElMessage.warning('请选择有效模板')
-  const tasks = tpl.tasks.map((t, idx) => {
-    const machineOptions = Array.isArray(t.machine_options) ? t.machine_options : [t.machine_id ?? 0]
-    const machineId = Number.isInteger(t.machine_id) ? t.machine_id : machineOptions[0]
-    return {
-      name: t.name || `Op-${idx + 1}`,
-      machine_id: machineId,
-      machine_options_text: machineOptions.join(','),
-      machine_group: t.machine_group || '',
-      duration: Number(t.duration || 1),
-      setup_time: t.setup_time ?? null,
-      unit_time: t.unit_time ?? null,
-      quantity: t.quantity ?? null,
-    }
-  })
-  customJobs.value.push({
-    name: `${tpl.name}-工单`,
-    priority: 10,
-    due_date: null,
-    quantity: null,
-    tasks,
-  })
-  ElMessage.success('已套用工艺路线到新工单')
-}
 function removeTask(jobIdx, taskIdx) { customJobs.value[jobIdx].tasks.splice(taskIdx, 1) }
 function togglePriority(idx) { customJobs.value[idx].priority = customJobs.value[idx].priority > 10 ? 10 : 100 }
 
 function parseMachineOptions(text, fallbackMachineId) {
   const nums = String(text || '')
     .split(',')
-    .map((x) => Number(String(x).trim()))
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .map(Number)
     .filter((n) => Number.isInteger(n) && n >= 0)
   if (!nums.length && Number.isInteger(fallbackMachineId) && fallbackMachineId >= 0) return [fallbackMachineId]
   return [...new Set(nums)]
@@ -869,7 +820,10 @@ function normalizeJobs(rawJobs) {
         machine_options_text: optionsText,
         machine_group: t.machine_group || '',
         duration: Number(t.duration || 1),
+        duration_input_mode:t.duration_input_mode || 'manual',
         setup_time: t.setup_time ?? null,
+      agv_time: Number(t.agv_time || 0),
+      agv_time_source: t.agv_time_source || (t.agv_time ? 'manual' : 'route'),
         unit_time: t.unit_time ?? null,
         quantity: t.quantity ?? null,
       }
@@ -968,7 +922,8 @@ function loadTemplate() {
 
 function exportJSON() {
   const clean = customJobs.value.map((j) => mapJobPayload(j))
-  const blob = new Blob([JSON.stringify(clean, null, 2)], { type: 'application/json' })
+  const exportDocument = { schema_version: 2, time_unit:'minutes', origin_at:new Date(store.currentPlanOriginAt*1000).toISOString(), jobs:convertJobs(clean) }
+  const blob = new Blob([JSON.stringify(exportDocument, null, 2)], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
@@ -984,8 +939,12 @@ function handleFileUpload(file) {
   reader.onload = (e) => {
     try {
       const parsed = JSON.parse(String(e.target?.result || '[]'))
-      if (!Array.isArray(parsed)) throw new Error('格式错误')
-      customJobs.value = normalizeJobs(parsed)
+      const jobs = Array.isArray(parsed) ? parsed : parsed.jobs
+      if (!Array.isArray(jobs)) throw new Error('格式错误：缺少工单列表')
+      const unit = Array.isArray(parsed) ? 'hours' : parsed.time_unit
+      if (!['hours','minutes','seconds'].includes(unit)) throw new Error('导入文件须声明时间单位')
+      customJobs.value = normalizeJobs(convertJobs(jobs,unit,'hours'))
+      if (parsed.origin_at) store.setTimeContext({ origin_at:parsed.origin_at, time_unit:'hours' })
       ElMessage.success('导入成功')
     } catch (err) {
       ElMessage.error(`导入失败: ${err}`)
@@ -994,8 +953,24 @@ function handleFileUpload(file) {
   reader.readAsText(f, 'utf-8')
 }
 
+async function associateOrderFlow(context){
+  clearApsLoadScheduleKeys();localStorage.removeItem('aps_load_id')
+  currentPlanId.value='';selectedPlanId.value='';store.setResults({})
+  await loadOrderFlow(context)
+}
+async function loadOrderFlow(context){
+  if(!context?.production_plan_ids?.length)return
+  // Explicit selections/imports take precedence over asynchronous default loading.
+  if(currentPlanId.value || localStorage.getItem('aps_load_id'))return
+  await fetchPlans()
+  if(currentPlanId.value || localStorage.getItem('aps_load_id'))return
+  const {data}=await api.get('/api/db/get/'+context.production_plan_ids[0])
+  if(currentPlanId.value || localStorage.getItem('aps_load_id'))return
+  applyPlanFromOrder(data)
+}
 function applyPlanFromOrder(order) {
   if (!order) return
+  orderLinked.value=!!order.shared_program_id
   inputMode.value = 'custom'
   currentPlanId.value = order.id || ''
   planName.value = order.plan_name || ''
@@ -1003,6 +978,9 @@ function applyPlanFromOrder(order) {
   const jobs = order.jobs || []
   customJobs.value = jobs.length ? normalizeJobs(jobs) : []
   syncWorkContextToStore()
+  store.setResults({})
+  store.setTimeContext(order)
+  store.currentPlanInput=customJobs.value
   hydrateResultsStoreFromPlan(order, store)
 }
 
@@ -1012,7 +990,7 @@ async function saveScheduleSnapshotToPlan(results, extras = {}) {
     await persistScheduleToPlan(currentPlanId.value, results, extras)
   } catch (e) {
     console.warn('save schedule to plan', e)
-    ElMessage.warning('排程结果未能写入计划库，分析报表可能无法恢复')
+    throw new Error(e.response?.data?.detail || '排程结果未保存，后续计划未变更')
   }
 }
 
@@ -1066,6 +1044,7 @@ function syncWorkContextToStore() {
 
 function onApsPlanSelect(id) {
   if (!id) {
+    orderLinked.value=false
     currentPlanId.value = ''
     planName.value = ''
     customJobs.value = []
@@ -1102,7 +1081,7 @@ function openGlobalAssistant() {
 }
 
 async function savePlanToDb() {
-  const name = (planName.value || '').trim() || `计划-${new Date().toLocaleString()}`
+  const name = (planName.value || '').trim() || `计划-${new Date().toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})}`
   planName.value = name
   const jobs = customJobs.value.map((j) => mapJobPayload(j))
   savingPlan.value = true
@@ -1111,6 +1090,8 @@ async function savePlanToDb() {
       const { data } = await api.put(`/api/db/update/${currentPlanId.value}`, {
         plan_name: name,
         jobs,
+        time_unit: 'hours',
+        time_origin_at: new Date(store.currentPlanOriginAt*1000).toISOString(),
       })
       if (data?.status !== 'success') throw new Error(data?.message || '更新失败')
       selectedPlanId.value = currentPlanId.value
@@ -1118,6 +1099,8 @@ async function savePlanToDb() {
       const { data } = await api.post('/api/db/save', {
         plan_name: name,
         jobs,
+        time_unit: 'hours',
+        time_origin_at: new Date(store.currentPlanOriginAt*1000).toISOString(),
         status: 'pending',
       })
       if (data?.status !== 'success' && !data?.id) throw new Error(data?.message || '保存失败')
@@ -1287,6 +1270,7 @@ async function run() {
     const payload = {
       solvers: selectedSolvers.value,
       weights: { ...DEFAULT_WEIGHTS },
+      time_origin_at: new Date(store.currentPlanOriginAt*1000).toISOString(),
     }
     store.setSchedulingStrategy('', '')
     if (inputMode.value === 'file') {
@@ -1316,6 +1300,7 @@ async function run() {
     if (currentPlanId.value && inputMode.value === 'custom') {
       await saveScheduleSnapshotToPlan(resultPayload.data, {
         interpretation: resultPayload.interpretation || undefined,
+        jobs: customJobs.value.map(j=>mapJobPayload(j)),
       })
     }
     router.push(productionPath('reports'))
@@ -1385,6 +1370,8 @@ function hydratePlanFromStorage() {
   }
 }
 
+watch(()=>customJobs.value.map(j=>(j.tasks||[]).map(t=>[t.machine_id,t.machine_options_text,t.agv_time_source].join(':')).join('|')).join(';'),syncAgvRoutes)
+
 watch(
   () => workContext.planId,
   (id) => {
@@ -1399,9 +1386,9 @@ watch(
 )
 
 onMounted(async () => {
+  try{agvRoutes.value=(await api.get('/api/resources/config')).data.agv_travel_times||[]}catch{}
   fetchBenchmarks()
   fetchSolverCatalog()
-  fetchRoutingTemplates()
   fetchMaterialCatalog()
   await fetchPlans()
   hydratePlanFromStorage()
@@ -1416,6 +1403,7 @@ onMounted(async () => {
   if (currentPlanId.value && inputMode.value === 'custom') {
     inputMode.value = 'custom'
   }
+  syncAgvRoutes()
 })
 </script>
 

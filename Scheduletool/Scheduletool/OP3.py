@@ -23,8 +23,7 @@ def OP3(x, neighborhood_population, selectv, MNumber):
 
     # 3. 随机选择要修改的位置数量（至少修改30%的位置）
     min_sp = int(np.ceil(MNumber * 0.3))
-    max_sp = MNumber - min_sp
-    sp = random.randint(1, max_sp) + min_sp  # 保证sp在[min_sp, MNumber]之间
+    sp = random.randint(min_sp, MNumber)
 
     # 4. 随机选择sp个不重复的零售商位置（0-based索引）
     Mob = random.sample(range(MNumber), sp)
@@ -43,10 +42,10 @@ def OP3(x, neighborhood_population, selectv, MNumber):
             new_vehicle = random.choice(diffv)
         else:
             # 情况2：统计出现次数，选择最少出现的车辆
-            counts = np.bincount(neighborhood_population[:, k].astype(int))
+            counts = np.bincount(neighborhood_population[:, k].astype(int), minlength=int(max(available_vehicles)) + 1)
 
             # 过滤无效计数（确保索引不超过实际车辆数）
-            valid_counts = counts[:len(available_vehicles)]
+            valid_counts = counts[np.asarray(available_vehicles, dtype=int)]
             min_count = np.min(valid_counts)
             min_indices = np.where(valid_counts == min_count)[0]
 

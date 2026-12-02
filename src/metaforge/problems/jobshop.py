@@ -4,7 +4,7 @@ import math
 
 
 class Task:
-    def __init__(self, machine_id, duration, id=None, name=None, machine_options=None, machine_group=None, duration_by_machine=None):
+    def __init__(self, machine_id, duration, id=None, name=None, machine_options=None, machine_group=None, duration_by_machine=None, agv_time=0):
         """
         工序类
         :param machine_id: 机器ID
@@ -14,6 +14,7 @@ class Task:
         """
         self.machine_id = machine_id
         self.duration = duration
+        self.agv_time = float(agv_time or 0)
         self.duration_by_machine = {int(k): float(v) for k, v in (duration_by_machine or {}).items()}
         self.id = id
         self.machine_group = machine_group
@@ -196,7 +197,7 @@ class JobShopProblem:
             yield {"job_id": int(jid), "priority": job.priority, "operation_id": oid,
                    "operation_name": task.name, "machine_id": mid,
                    "machine_options": task.candidate_machines(), "machine_group": task.machine_group,
-                   "start": start, "end": end}
+                   "start": start, "end": end, "agv_time": task.agv_time}
 
     def evaluate(self, operation_order):
         """

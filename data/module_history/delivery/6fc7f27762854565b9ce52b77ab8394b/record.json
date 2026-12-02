@@ -1,0 +1,15 @@
+{
+  "id": "6fc7f27762854565b9ce52b77ab8394b",
+  "module": "delivery",
+  "name": "订单计划 20261201 192847",
+  "created_at": "2026-12-01T11:59:27.211374+00:00",
+  "version": "ecfefb9e0d4ad83192a71490985298a182f3e2886310e64be7963a4d49b762a9",
+  "shared_program_id": "orders_82706bfbb0ee4dd596ef53c915b7d06f",
+  "native_history_id": "run-4cb1661f0346485d84e67874c83dc94b",
+  "algorithm": "CCDR-PSO + MO-ALNS（模拟路网）",
+  "units": 320,
+  "task_count": 12,
+  "compatible": true,
+  "span_minutes": 26026.45,
+  "duration_minutes": 21784.050000000003
+}

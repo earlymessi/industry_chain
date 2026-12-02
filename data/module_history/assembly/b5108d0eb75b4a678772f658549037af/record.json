@@ -1,0 +1,15 @@
+{
+  "id": "b5108d0eb75b4a678772f658549037af",
+  "module": "assembly",
+  "name": "320L冰箱订单计划",
+  "created_at": "2026-11-26T15:22:30.889847+00:00",
+  "version": "95dc21b1f922acbc7b6de5a87d1879b085ebce7fba5a01dd004b7040eec1a69f",
+  "shared_program_id": "orders_c8a041009ada471d9adeaf087cff61aa",
+  "native_history_id": null,
+  "algorithm": "订单齐套工艺排程",
+  "units": 10,
+  "task_count": 90,
+  "compatible": true,
+  "span_minutes": 1360.0,
+  "duration_minutes": 113.0
+}

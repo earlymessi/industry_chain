@@ -39,6 +39,7 @@ def _energy_cost(
     *,
     machine_powers: Dict[str, float],
     hourly_prices: List[float],
+    origin_hours: float = 0,
 ) -> float:
     """
     按“时间单位=小时”的简化模型计算能耗成本：
@@ -63,8 +64,8 @@ def _energy_cost(
         if power <= 0:
             continue
 
-        start = float(op["start"])
-        end = float(op["end"])
+        start = float(op["start"]) + origin_hours
+        end = float(op["end"]) + origin_hours
         if end <= start:
             continue
 
@@ -142,11 +143,17 @@ def compute_schedule_metrics(
     cfg = effective_resource_config(resource_config)
     machine_powers = cfg.get("machine_powers") or {}
     hourly_prices = list(cfg.get("hourly_prices") or [])
+    origin_hours=0
+    if cfg.get('price_origin_at'):
+        from metaforge.services.order_dates import absolute_date
+        origin=absolute_date(cfg['price_origin_at'])
+        origin_hours=origin.hour+origin.minute/60+origin.second/3600
     try:
         energy = _energy_cost(
             schedule,
             machine_powers=machine_powers,
             hourly_prices=hourly_prices,
+            origin_hours=origin_hours,
         )
     except Exception:
         energy = None

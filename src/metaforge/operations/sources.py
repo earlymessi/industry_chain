@@ -309,7 +309,10 @@ def aligned_standard(start_at):
                                     'sha256': hashlib.sha256((ROOT / 'MASA-QMIX/utils/production_line.py').read_bytes()).hexdigest()})
     plan['source_manifest'].append({'module': 'binding', 'path': 'data/operations/standard/binding.json', 'sha256': fingerprint(binding)})
     definitions = assembly_definitions()
-    purchased = json.loads((ROOT / 'data/integration/purchased_assembly_parts.json').read_text(encoding='utf-8'))['parts']
+    # A historical baseline must use the BOM catalog accompanying its saved stock.
+    purchased = binding.get('material_catalog_snapshot')
+    if purchased is None:
+        purchased = json.loads((ROOT / 'data/integration/purchased_assembly_parts.json').read_text(encoding='utf-8'))['parts']
     supply = binding['material_inventory_snapshot']
     materials_by_process = {}
     for part in purchased:

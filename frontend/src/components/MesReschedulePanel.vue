@@ -1,4 +1,5 @@
 <script setup>
+import {at, formatMinutes, context} from '../utils/businessTime'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -580,7 +581,7 @@ async function submitScheduleEvent() {
     scheduleEventDialogVisible.value = false
     ElMessage.success(
       data?.scheduled_event?.summary_zh
-        || `已预约：仿真到达 ${scheduleEventForm.value.trigger_at}h 后自动重排`,
+        || `已预约：仿真到达 ${at(scheduleEventForm.value.trigger_at)} 后自动重排`,
     )
     emit('refresh-execution')
   } catch (e) {
@@ -712,7 +713,7 @@ async function submitBreakdownReschedule() {
     const impact = data?.data?.impact_report || {}
     const imp = impact.improvement_vs_r1
     const msg = imp?.makespan_delta < 0
-      ? `故障重排完成，相对不重排缩短 ${Math.abs(imp.makespan_delta).toFixed(1)}h`
+      ? `故障重排完成，相对不重排缩短 ${formatMinutes(Math.abs(imp.makespan_delta))}分钟`
       : `故障重排完成（受影响工单 ${impact.affected_jobs ?? 0}）`
     ElMessage.success(msg)
   } catch (e) {
@@ -767,19 +768,6 @@ function goReports() {
   router.push(productionPath('reports'))
 }
 
-function goCompare() {
-  const ir = impactIr.value
-  if (ir) {
-    try {
-      sessionStorage.setItem('metaforge_last_impact', JSON.stringify(ir))
-    } catch {
-      /* ignore */
-    }
-  }
-  impactDialogVisible.value = false
-  router.push('/compare')
-}
-
 function riskLabel(level) {
   const map = { on_time: '按期', low: '低风险', medium: '中风险', high: '高风险', critical: '严重', unknown: '未设交期' }
   return map[level] || level
@@ -817,15 +805,15 @@ defineExpose({ openImpactDialog: openImpactAssessment })
         查看影响评估
       </el-button>
       <el-tag v-if="scheduledPending" type="danger" effect="plain" class="sched-tag">
-        已预约：{{ scheduledEventLabel }} @ {{ fmt(scheduledEvent.trigger_at) }}h
+        已预约：{{ scheduledEventLabel }} @ {{ $at(scheduledEvent.trigger_at) }}
         <el-button link type="danger" size="small" @click="cancelScheduledEvent">取消</el-button>
       </el-tag>
       <el-tag v-else-if="scheduledEvent?.status === 'firing'" type="warning" effect="plain">事件触发中…</el-tag>
       <el-tag v-else-if="scheduledEvent?.status === 'fired'" type="success" effect="plain">
-        已自动重排 @ {{ fmt(scheduledEvent.fired_at_sim) }}h
+        已自动重排 @ {{ $at(scheduledEvent.fired_at_sim) }}
       </el-tag>
       <span v-if="execution?.status === 'running' || execution?.status === 'paused'" class="hint">
-        预约后仿真到达时刻将自动重排并暂停；当前 {{ fmt(simNow) }} h
+        预约后仿真到达时刻将自动重排并暂停；当前 {{ $at(simNow) }}
       </span>
       <span v-else-if="!canReschedule" class="hint warn">按钮暂不可用：需先开始 MES 执行</span>
     </div>
@@ -849,9 +837,9 @@ defineExpose({ openImpactDialog: openImpactAssessment })
             />
           </el-select>
         </el-form-item>
-        <el-form-item label="触发时刻 (h)">
-          <el-input-number v-model="scheduleEventForm.trigger_at" :min="0" :step="0.5" />
-          <div class="hint">建议大于当前仿真 {{ fmt(simNow) }} h</div>
+        <el-form-item label="触发时刻 （北京时间）">
+          <BusinessDateInput v-model="scheduleEventForm.trigger_at" />
+          <div class="hint">建议大于当前仿真 {{ $at(simNow) }}</div>
         </el-form-item>
 
         <template v-if="scheduleEventForm.event_type === 'machine_breakdown'">
@@ -859,8 +847,8 @@ defineExpose({ openImpactDialog: openImpactAssessment })
             <el-input-number v-model="scheduleEventForm.machine_id" :min="0" :step="1" />
             <div class="hint">0 起算；界面「{{ scheduleEventForm.machine_id + 1 }} 号机」= ID {{ scheduleEventForm.machine_id }}。已按甘特自动选「故障窗内有工序」的机台。</div>
           </el-form-item>
-          <el-form-item label="故障时长 (h)">
-            <el-input-number v-model="scheduleEventForm.breakdown_duration" :min="0.1" :step="0.5" />
+          <el-form-item label="故障时长（分钟）">
+            <BusinessTimeInput v-model="scheduleEventForm.breakdown_duration" :min="0.1" :step="0.5" />
           </el-form-item>
           <el-alert
             v-if="scheduleBreakdownNoHit"
@@ -883,7 +871,7 @@ defineExpose({ openImpactDialog: openImpactAssessment })
             <el-input-number v-model="scheduleEventForm.insert_job.tasks[0].machine_id" :min="0" />
           </el-form-item>
           <el-form-item label="工序时长">
-            <el-input-number v-model="scheduleEventForm.insert_job.tasks[0].duration" :min="1" />
+            <BusinessTimeInput v-model="scheduleEventForm.insert_job.tasks[0].duration" :min="1" />
           </el-form-item>
         </template>
 
@@ -893,8 +881,8 @@ defineExpose({ openImpactDialog: openImpactAssessment })
               <el-option v-for="n in jobNames()" :key="n" :label="n" :value="n" />
             </el-select>
           </el-form-item>
-          <el-form-item label="新交期 (h)">
-            <el-input-number v-model="scheduleEventForm.due_date_value" :min="0" :step="1" />
+          <el-form-item label="新交期（北京时间）">
+            <BusinessDateInput v-model="scheduleEventForm.due_date_value" />
           </el-form-item>
         </template>
 
@@ -902,8 +890,8 @@ defineExpose({ openImpactDialog: openImpactAssessment })
           <el-form-item label="停机台 ID">
             <el-input-number v-model="scheduleEventForm.downtime_machine_id" :min="0" />
           </el-form-item>
-          <el-form-item label="停机时长 (h)">
-            <el-input-number v-model="scheduleEventForm.downtime_duration" :min="0.1" :step="0.5" />
+          <el-form-item label="停机时长（分钟）">
+            <BusinessTimeInput v-model="scheduleEventForm.downtime_duration" :min="0.1" :step="0.5" />
           </el-form-item>
         </template>
 
@@ -913,8 +901,8 @@ defineExpose({ openImpactDialog: openImpactAssessment })
               <el-option v-for="n in jobNames()" :key="n" :label="n" :value="n" />
             </el-select>
           </el-form-item>
-          <el-form-item label="延迟 (h)">
-            <el-input-number v-model="scheduleEventForm.material_delay_hours" :min="0.1" :step="0.5" />
+          <el-form-item label="延迟 （北京时间）">
+            <BusinessTimeInput v-model="scheduleEventForm.material_delay_hours" :min="0.1" :step="0.5" />
           </el-form-item>
         </template>
 
@@ -959,11 +947,11 @@ defineExpose({ openImpactDialog: openImpactAssessment })
       <el-table :data="dueDateRows" size="small" border max-height="360">
         <el-table-column prop="job_name" label="工单" min-width="140" />
         <el-table-column label="原交期" width="110" align="right">
-          <template #default="{ row }">{{ row.old_due_date == null ? '自动' : fmt(row.old_due_date) }}</template>
+          <template #default="{ row }">{{ row.old_due_date == null ? '自动' : $at(row.old_due_date) }}</template>
         </el-table-column>
         <el-table-column label="新交期" width="150">
           <template #default="{ row }">
-            <el-input-number v-model="row.new_due_date" :min="0" :step="1" controls-position="right" />
+            <BusinessDateInput v-model="row.new_due_date" controls-position="right" />
           </template>
         </el-table-column>
       </el-table>
@@ -979,14 +967,14 @@ defineExpose({ openImpactDialog: openImpactAssessment })
           <el-input-number v-model="breakdownForm.machine_id" :min="0" :step="1" />
           <div class="hint">0 起算；界面「3 号机」= ID 2</div>
         </el-form-item>
-        <el-form-item label="故障开始 (h)">
-          <el-input-number v-model="breakdownForm.breakdown_start" :min="0" :step="0.5" />
+        <el-form-item label="故障开始 （北京时间）">
+          <BusinessDateInput v-model="breakdownForm.breakdown_start" />
         </el-form-item>
-        <el-form-item label="故障时长 (h)">
-          <el-input-number v-model="breakdownForm.breakdown_duration" :min="0.1" :step="0.5" />
+        <el-form-item label="故障时长（分钟）">
+          <BusinessTimeInput v-model="breakdownForm.breakdown_duration" :min="0.1" :step="0.5" />
         </el-form-item>
-        <el-form-item label="冻结时刻 (h)">
-          <el-input-number v-model="breakdownForm.freeze_time" :min="0" :step="0.5" />
+        <el-form-item label="冻结时刻 （北京时间）">
+          <BusinessDateInput v-model="breakdownForm.freeze_time" />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -1003,8 +991,8 @@ defineExpose({ openImpactDialog: openImpactAssessment })
             <el-option label="全局重排" value="global" />
           </el-select>
         </el-form-item>
-        <el-form-item label="冻结时刻 (h)">
-          <el-input-number v-model="insertForm.freeze_time" :min="0" :step="0.5" />
+        <el-form-item label="冻结时刻 （北京时间）">
+          <BusinessDateInput v-model="insertForm.freeze_time" />
         </el-form-item>
         <el-form-item label="插单名称">
           <el-input v-model="insertForm.job.name" />
@@ -1016,7 +1004,7 @@ defineExpose({ openImpactDialog: openImpactAssessment })
           <el-table :data="insertForm.job.tasks" size="small" border>
             <el-table-column label="名" min-width="100"><template #default="{ row }"><el-input v-model="row.name" /></template></el-table-column>
             <el-table-column label="机台" width="90"><template #default="{ row }"><el-input-number v-model="row.machine_id" :min="0" controls-position="right" /></template></el-table-column>
-            <el-table-column label="时长" width="90"><template #default="{ row }"><el-input-number v-model="row.duration" :min="1" controls-position="right" /></template></el-table-column>
+            <el-table-column label="时长（分钟/批）" width="90"><template #default="{ row }"><BusinessTimeInput v-model="row.duration" :min="1" controls-position="right" /></template></el-table-column>
             <el-table-column width="60"><template #default="{ $index }"><el-button type="danger" text @click="insertForm.job.tasks.splice($index, 1)">删</el-button></template></el-table-column>
           </el-table>
           <el-button size="small" class="mt8" @click="addInsertTask">加工序</el-button>
@@ -1057,7 +1045,7 @@ defineExpose({ openImpactDialog: openImpactAssessment })
           >
             {{
               impactIr.due_date_changes
-                .map((c) => `${c.job_name}→${c.new_due_date}h`)
+                .map((c) => `${c.job_name}→${at(c.new_due_date)}`)
                 .join('；')
             }}
           </el-descriptions-item>
@@ -1065,7 +1053,7 @@ defineExpose({ openImpactDialog: openImpactAssessment })
             {{ impactIr.machine_label_zh }}
           </el-descriptions-item>
           <el-descriptions-item v-if="impactIr?.breakdown_start != null" label="故障窗">
-            {{ fmt(impactIr.breakdown_start) }}–{{ fmt(impactIr.breakdown_end) }} h
+            {{ $at(impactIr.breakdown_start) }}—{{ $at(impactIr.breakdown_end) }}
           </el-descriptions-item>
         </el-descriptions>
         <el-tabs v-model="impactTab">
@@ -1082,7 +1070,7 @@ defineExpose({ openImpactDialog: openImpactAssessment })
                 :event-type="impactIr?.event_type || ''"
               />
               <p v-if="impactIr?.improvement_vs_r1" class="hint imp-hint">
-                相对不重排：完工时间变化 {{ fmt(impactIr.improvement_vs_r1.makespan_delta) }} h，
+                相对不重排：完工时间变化 {{ $minutes(impactIr.improvement_vs_r1.makespan_delta) }} 分钟，
                 加权拖期变化 {{ fmt(impactIr.improvement_vs_r1.tardiness_delta) }}
               </p>
             </template>
@@ -1098,8 +1086,8 @@ defineExpose({ openImpactDialog: openImpactAssessment })
           <el-tab-pane v-if="recoveryScenarioRows.length" label="R0/R1/R2" name="recovery">
             <el-table :data="recoveryScenarioRows" stripe size="small">
               <el-table-column prop="label" label="场景" width="140" />
-              <el-table-column prop="makespan" label="完工时间" width="120" align="right" />
-              <el-table-column prop="weighted_tardiness_total" label="加权拖期" width="120" align="right" />
+              <el-table-column prop="makespan" label="排程历时（分钟）" width="120" align="right" ><template #default="{ row }">{{ $minutes(row.makespan) }}</template></el-table-column>
+              <el-table-column prop="weighted_tardiness_total" label="加权拖期（分钟）" width="120" align="right" ><template #default="{ row }">{{ $minutes(row.weighted_tardiness_total) }}</template></el-table-column>
             </el-table>
           </el-tab-pane>
           <el-tab-pane label="完工变化" name="delay">
@@ -1125,7 +1113,6 @@ defineExpose({ openImpactDialog: openImpactAssessment })
       </template>
       <template #footer>
         <el-button @click="impactDialogVisible = false">关闭</el-button>
-        <el-button type="success" plain @click="goCompare">打开对比页</el-button>
         <el-button type="primary" plain @click="goReports">打开报表分析</el-button>
       </template>
     </el-dialog>

@@ -7,18 +7,25 @@ import os
 # MongoDB连接配置
 MONGO_HOST = os.getenv('MONGO_HOST', '127.0.0.1')
 MONGO_PORT = int(os.getenv('MONGO_PORT', 27017))
-MONGO_DB = os.getenv('MONGO_DB', 'schedule_flask')
+_UNIFIED = os.getenv('DATA_FOUNDATION_MODE', 'legacy') == 'unified'
+MONGO_DB = os.getenv('MONGO_DB_NAME', 'metaforge_mes') if _UNIFIED else os.getenv('MONGO_DB', 'schedule_flask')
 MONGO_USERNAME = os.getenv('MONGO_USERNAME', None)
 MONGO_PASSWORD = os.getenv('MONGO_PASSWORD', None)
 
 # 创建MongoDB连接
 try:
-    if MONGO_USERNAME and MONGO_PASSWORD:
+    if _UNIFIED:
+        from metaforge.data_foundation.config import FoundationConfig
+        config = FoundationConfig.from_env()
+        MONGO_URI = config.mongo_url
+        client = config.sync_client()
+    elif MONGO_USERNAME and MONGO_PASSWORD:
         MONGO_URI = f"mongodb://{MONGO_USERNAME}:{MONGO_PASSWORD}@{MONGO_HOST}:{MONGO_PORT}/{MONGO_DB}?authSource=admin"
     else:
         MONGO_URI = f"mongodb://{MONGO_HOST}:{MONGO_PORT}/{MONGO_DB}"
     
-    client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=5000)
+    if not _UNIFIED:
+        client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=5000)
     # 测试连接
     client.server_info()
     db = client[MONGO_DB]
@@ -28,13 +35,29 @@ except ConnectionFailure as e:
     raise
 
 
+def _collection(name):
+    return db[("legacy_supply_" if _UNIFIED else "") + name]
+
+
+def _pipeline(value):
+    if not _UNIFIED:
+        return value
+    if isinstance(value, list):
+        return [_pipeline(item) for item in value]
+    if isinstance(value, dict):
+        tables = {'orderinfo', 'order_items', 'productinf', 'customerinfo', 'vehicleinf', 'travel_time_matrix'}
+        return {key: 'legacy_supply_' + item if key in {'from', '$unionWith'} and isinstance(item, str) and item in tables
+                else _pipeline(item) for key, item in value.items()}
+    return value
+
+
 # 为了兼容旧的SQL接口，提供类似的函数
 def fetch_one(collection_name, query, projection=None):
     """
     查询单条记录（兼容旧接口）
     注意：为了兼容，第一个参数改为collection_name，第二个参数是查询条件字典
     """
-    collection = db[collection_name]
+    collection = _collection(collection_name)
     result = collection.find_one(query, projection)
     if result and '_id' in result:
         result['_id'] = str(result['_id'])
@@ -45,7 +68,7 @@ def fetch_all(collection_name, query=None, projection=None):
     """
     查询多条记录（兼容旧接口）
     """
-    collection = db[collection_name]
+    collection = _collection(collection_name)
     if query is None:
         query = {}
     results = list(collection.find(query, projection))
@@ -60,7 +83,7 @@ def create(collection_name, data):
     """
     创建记录
     """
-    collection = db[collection_name]
+    collection = _collection(collection_name)
     if isinstance(data, dict):
         data['created_at'] = datetime.now()
         result = collection.insert_one(data)
@@ -78,7 +101,7 @@ def update(collection_name, query, update_data, upsert=False):
     """
     更新记录
     """
-    collection = db[collection_name]
+    collection = _collection(collection_name)
     update_data['updated_at'] = datetime.now()
     result = collection.update_one(query, {'$set': update_data}, upsert=upsert)
     return result.modified_count
@@ -88,7 +111,7 @@ def update_many(collection_name, query, update_data):
     """
     批量更新记录
     """
-    collection = db[collection_name]
+    collection = _collection(collection_name)
     update_data['updated_at'] = datetime.now()
     result = collection.update_many(query, {'$set': update_data})
     return result.modified_count
@@ -98,7 +121,7 @@ def delete(collection_name, query):
     """
     删除记录
     """
-    collection = db[collection_name]
+    collection = _collection(collection_name)
     result = collection.delete_one(query)
     return result.deleted_count
 
@@ -107,7 +130,7 @@ def delete_many(collection_name, query):
     """
     批量删除记录
     """
-    collection = db[collection_name]
+    collection = _collection(collection_name)
     result = collection.delete_many(query)
     return result.deleted_count
 
@@ -118,7 +141,7 @@ def find_by_id(collection_name, id_str):
     """
     try:
         obj_id = ObjectId(id_str)
-        result = db[collection_name].find_one({'_id': obj_id})
+        result = _collection(collection_name).find_one({'_id': obj_id})
         if result and '_id' in result:
             result['_id'] = str(result['_id'])
         return result
@@ -131,21 +154,21 @@ def get_collection(collection_name):
     """
     获取集合对象
     """
-    return db[collection_name]
+    return _collection(collection_name)
 
 
 def aggregate(collection_name, pipeline):
     """
     聚合查询
     """
-    collection = db[collection_name]
+    collection = _collection(collection_name)
     # 调试：打印调用信息（注意生产环境应关闭或减小日志量）
     try:
         print(f"[db.aggregate] collection={collection_name} pipeline={pipeline}")
     except Exception:
         pass
 
-    results = list(collection.aggregate(pipeline))
+    results = list(collection.aggregate(_pipeline(pipeline)))
 
     # 打印返回数量（仅用于开发调试）
     try:

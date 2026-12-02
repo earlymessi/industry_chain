@@ -20,6 +20,20 @@ def build_story(
     scheduletool: Optional[Dict[str, Any]] = None,
     scheduletool_mounted: bool = False,
 ) -> Dict[str, Any]:
+    from .order_flow import current
+    shared=current()
+    if shared and shared.get('status') in {'ready','blocked'}:
+        rows=[_step('success','订单时间安排','供应链优化结果已自动下发','/home/supply-chain/dashboard'),
+            _step('success','部件生产',f"{len(shared['production_plan_ids'])}份订单工单",'/home/production/aps'),
+            _step('process' if shared['status']=='blocked' else 'success','外购/外协供给',shared.get('message') or '按订单BOM备货与入厂运输','/home/outsourced-supply'),
+            _step('success','组装排程','自制件与外购件共同齐套','/home/assembly/gantt'),
+            _step('success','成品配送','使用同一批订单和交付时间','/home/logistics-resource/results'),
+            _step('process','全链运维','读取各环节的同一份运行计划','/home/operations-tools')]
+        return {'title':'冰箱订单生产与交付','subtitle':'订单时间范围 → 生产与外协供给 → 组装 → 配送 → 运维','steps':rows,'active_step':5,
+            'narrative':'同一批订单自动下发到各环节；生产与组装在订单生产时间内完成，配送在客户收货时间内完成。',
+            'compare':{'global_reference':{'label':'订单时间安排','pareto_solutions':1,'last_batch_orders':len(shared['orders']),'note':'已驱动后续各模块'},
+                'production_authority':{'label':'订单部件生产','plan_name':shared['name'],'mes_status':(execution or {}).get('status','planned')},
+                'assembly_authority':{'label':'订单组装','product_units':shared.get('total_units',0),'readiness_status':shared['status'],'shortage_alerts':int(shared['status']=='blocked')}}}
     ex = execution or {}
     rd = readiness
     st = scheduletool or {}

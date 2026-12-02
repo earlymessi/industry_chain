@@ -28,12 +28,12 @@
 
       <!-- 异常重排：R0 / R1 / R2 三场景对比（核心） -->
       <div v-if="showImpactCompare" class="compare-block">
-        <div class="compare-title">重排效果对比（完工时间，越低越好）</div>
+        <div class="compare-title">重排效果对比（排程历时（分钟），越低越好）</div>
         <el-table :data="impactRows" size="small" stripe border class="compare-table">
           <el-table-column prop="label" label="场景" min-width="160" />
-          <el-table-column prop="makespan" label="完工时间" width="120" align="right">
+          <el-table-column prop="makespan" label="排程历时（分钟）" width="120" align="right">
             <template #default="{ row }">
-              <span :class="row.tone">{{ formatNum(row.makespan) }}</span>
+              <span :class="row.tone">{{ $minutes(row.makespan) }}</span>
             </template>
           </el-table-column>
           <el-table-column prop="note" label="说明" min-width="200" />
@@ -48,11 +48,11 @@
         <el-descriptions-item label="库中原算法">
           {{ preview.previous_best_solver || '—' }}
         </el-descriptions-item>
-        <el-descriptions-item label="库中原 Makespan">
-          {{ formatNum(preview.previous_makespan) }}
+        <el-descriptions-item label="原排程历时（分钟）">
+          {{ $minutes(preview.previous_makespan) }}
         </el-descriptions-item>
-        <el-descriptions-item label="将写入 Makespan">
-          {{ formatNum(preview.makespan ?? preview.r2_makespan) }}
+        <el-descriptions-item label="新排程历时（分钟）">
+          {{ $minutes(preview.makespan ?? preview.r2_makespan) }}
         </el-descriptions-item>
         <el-descriptions-item v-if="preview.jobs_update_count != null" label="工单数" :span="2">
           {{ preview.jobs_update_count }} 个（含插单/改交期）
@@ -72,8 +72,8 @@
             沿用执行基准算法，非多算法竞选
           </el-tag>
         </el-descriptions-item>
-        <el-descriptions-item label="Makespan">
-          {{ formatNum(preview.makespan ?? preview.r2_makespan) }}
+        <el-descriptions-item label="排程历时（分钟）">
+          {{ $minutes(preview.makespan ?? preview.r2_makespan) }}
         </el-descriptions-item>
         <el-descriptions-item label="综合得分">
           {{ formatNum(preview.best_score) }}
@@ -100,8 +100,8 @@
               <el-tag type="danger" size="small">{{ row.risk_level }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="predicted_completion" label="预测完工" width="110" align="right" />
-          <el-table-column prop="due_date" label="交期" width="90" align="right" />
+          <el-table-column label="预测完工" min-width="150"><template #default="{row}">{{ $at(row.predicted_completion) }}</template></el-table-column>
+          <el-table-column prop="due_date" label="交期" width="90" align="right" ><template #default="{ row }">{{ $at(row.due_date) }}</template></el-table-column>
         </el-table>
       </div>
 
@@ -124,6 +124,7 @@
 </template>
 
 <script setup>
+import { at, formatMinutes, minutes, originOf, axis, context } from '../utils/businessTime'
 import { computed, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { confirmPersistSave } from '../api/client'
@@ -181,8 +182,8 @@ const improvementHint = computed(() => {
   if (d == null || d === '') return ''
   const n = Number(d)
   if (!Number.isFinite(n)) return ''
-  if (n < -1e-6) return `相对不重排(R1)，重排后完工缩短 ${Math.abs(n).toFixed(2)} h。`
-  if (n > 1e-6) return `相对不重排(R1)，重排后完工反而增加 ${n.toFixed(2)} h，请谨慎覆盖。`
+  if (n < -1e-6) return `相对不重排(R1)，重排后完工缩短 ${formatMinutes(Math.abs(n))} 分钟。`
+  if (n > 1e-6) return `相对不重排(R1)，重排后完工反而增加 ${formatMinutes(n)} 分钟，请谨慎覆盖。`
   return '相对不重排(R1)，重排后完工时间基本持平。'
 })
 
@@ -199,7 +200,7 @@ function formatNum(v) {
 function formatExpires(iso) {
   if (!iso) return '—'
   try {
-    return new Date(iso).toLocaleString()
+    return new Date(iso).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})
   } catch {
     return iso
   }

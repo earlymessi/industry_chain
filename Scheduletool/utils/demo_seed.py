@@ -59,24 +59,22 @@ def ensure_demo_data() -> Tuple[bool, str]:
             import_from_excel()
 
         if not db.fetch_all("productinf", {}, projection={"_id": 1}):
-            demo_products = [
-                ("1", "海尔 BCD-470WDPG 十字四门冰箱"),
-                ("2", "海尔 KFR-35GW/01KBB81U1 1.5匹变频空调"),
-                ("3", "海尔 EG10014HB939G 10kg滚筒洗衣机"),
-                ("4", "海尔 ES60H-HC3 60L储水式电热水器"),
-                ("5", "海尔 65U1 65英寸4K智能电视"),
-            ]
-            for pid, pname in demo_products:
-                db.create(
-                    "productinf",
-                    {
-                        "product_id": pid,
-                        "product_name": pname,
-                        "takt": 1.0,
-                        "pc": 1.0,
-                        "pallet": 1.0,
-                    },
-                )
+            try:
+                from metaforge.services.fridge_catalog import product_seed_rows
+                for row in product_seed_rows():
+                    db.create(
+                        "productinf",
+                        {
+                            "product_id": row["product_id"],
+                            "product_name": row["product_name"],
+                            "takt": row["takt"],
+                            "pc": row["pc"],
+                            "pallet": row["pallet"],
+                        },
+                    )
+            except Exception:
+                for pid, pname in (("1", "海尔 BCD-320WDPT 三门冰箱"), ("2", "海尔 BCD-450WDPG 对开门冰箱"), ("3", "海尔 BCD-520WICP 变频十字门冰箱")):
+                    db.create("productinf", {"product_id": pid, "product_name": pname, "takt": 1.0, "pc": 1.0, "pallet": 1.0})
 
         if not db.fetch_all("vehicleinf", {}, projection={"_id": 1}):
             db.create(

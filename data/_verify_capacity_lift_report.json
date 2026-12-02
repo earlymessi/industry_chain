@@ -1,0 +1,47 @@
+[
+  {
+    "step": "rule eval 50",
+    "ok": true,
+    "detail": "algo=规则排程 makespan=[340.0] history=a181150e93d54ed4a2ea30f2c13c8674"
+  },
+  {
+    "step": "split 50 into <=20",
+    "ok": true,
+    "detail": "n=4 qtys=['20', '20', '10', '15']"
+  },
+  {
+    "step": "foundation",
+    "ok": true,
+    "detail": "unified"
+  },
+  {
+    "step": "vehicle capacity bumped",
+    "ok": true,
+    "detail": "[('1', 100), ('2', 100)]"
+  },
+  {
+    "step": "rebuild 40+40=80",
+    "ok": true,
+    "detail": "units=80 id=orders_b34fbd5449a342f8b77ce794769c5552"
+  },
+  {
+    "step": "80 assembly sync",
+    "ok": true,
+    "detail": "units=80 tasks=720"
+  },
+  {
+    "step": "80 delivery sync",
+    "ok": true,
+    "detail": "units=80 tasks=4"
+  },
+  {
+    "step": "delivery vehicles from logistics",
+    "ok": true,
+    "detail": "['delivery_1', 'delivery_2']"
+  },
+  {
+    "step": "restored active 10台 program",
+    "ok": true,
+    "detail": "orders_80813575e86d4157873dd1c45bea6d75"
+  }
+]

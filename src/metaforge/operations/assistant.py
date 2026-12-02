@@ -77,7 +77,7 @@ class OperationsAgent:
         elif prepared.get('missing'):
             summary+='本次描述还不能确定具体变化，请补充对象和参数。'
         elif intent=='impact':
-            scope=impact.get('scope',{});summary+=f"已登记事件关联{len(scope.get('affected_tasks',[]))}项任务，建议检查未来{scope.get('hours',4)}小时窗口。"
+            scope=impact.get('scope',{});summary+=f"已登记事件关联{len(scope.get('affected_tasks',[]))}项任务，建议检查未来{scope.get('hours',4)*60:g}分钟窗口。"
             if not state.get('last_event'): summary+='尚无已登记事件，假设变化需先核对参数。'
         request=None
         no_changes=intent=='plan' and not has_pending_change(state)
@@ -105,6 +105,7 @@ class OperationsAgent:
                     if llm_provider()=='deepseek':answer_options['thinking']=False
                     output=client.invoke_json(
                         system=('你是本系统的产业链运维智能体，负责回答用户问题并解释生产、外购供给、组装、运输配送的运行情况。'
+                                '对用户的业务时长统一用分钟，_seconds字段除以60、hours字段乘以60；已格式化的北京时间不再转换。'
                                 '先直接回答本次问题，再根据需要给出简洁依据和可操作的下一步，不要用固定巡检摘要代替回答。'
                                 '输出JSON对象，summary为中文回答字符串，通常不超过600字，可用换行。'
                                 '当前现场事实、工时、时钟和预计安排只以工具数据为依据。时间字段已由程序转换为北京时间（+08:00），直接按该时间回答，不再二次换算。用页面资源或任务名称表达对象，不要堆砌内部ID、Unix时间戳或接口字段。'

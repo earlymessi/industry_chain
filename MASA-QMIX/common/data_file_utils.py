@@ -38,5 +38,5 @@ def get_data_dir():
     返回:
         数据目录路径
     """
-    return './my_data_and_graph/historydata'
+    return os.getenv('QMIX_DATA_DIR') or './my_data_and_graph/historydata'
 

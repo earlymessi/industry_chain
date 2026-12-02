@@ -32,8 +32,8 @@ def resolve_task_duration(
     task: Any,
     *,
     job_quantity: Optional[int] = None,
-) -> int:
-    """若提供 setup_time + unit_time + 数量，则 duration = setup + unit * qty。"""
+) -> float:
+    """duration includes the incoming AGV allowance; parameter mode adds it once."""
     qty = getattr(task, "quantity", None)
     if qty is None and isinstance(task, dict):
         qty = task.get("quantity")
@@ -48,9 +48,17 @@ def resolve_task_duration(
         unit = task.get("unit_time", unit)
         duration = task.get("duration", duration)
 
-    if setup is not None and unit is not None and qty is not None and int(qty) > 0:
-        return max(1, int(round(float(setup) + float(unit) * int(qty))))
-    return max(1, int(duration or 1))
+    if _job_field(task, 'duration_input_mode') != 'manual' and setup is not None and unit is not None and qty is not None and int(qty) > 0:
+        value = float(setup) + float(unit) * int(qty) + float(_job_field(task, 'agv_time', 0) or 0)
+    else:
+        value = float(duration if duration is not None else 1)
+    import math
+    if not math.isfinite(value) or value <= 0:
+        raise ValueError("工序时间必须为有限正数")
+    agv = float(_job_field(task, 'agv_time', 0) or 0)
+    if not math.isfinite(agv) or agv < 0 or agv > value:
+        raise ValueError('AGV时间须为非负数，且不能超过工序总时长')
+    return value
 
 
 def _task_list(job: Any) -> List[Any]:
@@ -105,6 +113,7 @@ def build_problem_from_custom_jobs(
                     machine_options=options,
                     machine_group=_job_field(t, "machine_group"),
                     duration=proc_duration,
+                    agv_time=float(_job_field(t, 'agv_time', 0) or 0),
                     duration_by_machine=_job_field(t, "duration_by_machine"),
                     id=op_id,
                     name=str(op_name),

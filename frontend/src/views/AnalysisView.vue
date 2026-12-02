@@ -11,48 +11,12 @@
           能耗成本未计入：请在「能耗管控调度」配置机台功率与分时电价后重新排程
         </el-tag>
         <el-segmented v-model="activeTab" :options="tabs" />
-        <el-select v-model="sortKey" style="width: 240px">
-          <el-option
-            v-for="(meta, key) in SORT_METRICS"
-            :key="key"
-            :label="meta.label"
-            :value="key"
-          />
-        </el-select>
-        <el-button
-          v-if="materialDialogReport"
-          type="warning"
-          plain
-          @click="materialCheckDialogVisible = true"
-        >
-          物料预检明细
-        </el-button>
-        <el-button
-          v-if="store.currentPlanId || workContext.planId"
-          type="info"
-          plain
-          :loading="impactLoading"
-          @click="openImpactAssessment"
-        >
-          查看影响评估
-        </el-button>
         <el-button type="success" :disabled="!selectedAlgoId" @click="saveResultToDB">保存结果到DB</el-button>
         <el-button type="primary" plain @click="openGlobalAssistant">智能助手</el-button>
       </div>
     </template>
 
     <el-empty v-if="!hasReportData" description="暂无分析数据，请先去排程中心运行一次" />
-
-    <el-alert
-      v-else
-      type="info"
-      :closable="false"
-      show-icon
-      class="mb12"
-      title="插单 / 设备故障 / 改交期等异常重排已移至「生产看板」，请先开始 MES 执行后再操作。"
-    >
-      <router-link :to="productionPath('dashboard')">前往生产看板 →</router-link>
-    </el-alert>
 
     <div v-if="hasReportData">
       <el-alert
@@ -66,19 +30,19 @@
         <template #default>
           <div class="alert-row">
             <span>{{ materialAlertSummaryText }}</span>
-            <el-button type="warning" link @click="materialCheckDialogVisible = true">查看明细</el-button>
+
           </div>
         </template>
       </el-alert>
       <el-table v-show="activeTab === 'overview'" :data="sorted" stripe @row-click="onRowClick">
         <el-table-column type="index" label="#" width="60" />
         <el-table-column prop="name" label="策略" min-width="160" />
-        <el-table-column prop="best_score" label="完工时间" width="110" align="right" />
+        <el-table-column prop="best_score" label="排程历时（分钟）" width="110" align="right" ><template #default="{ row }">{{ $minutes(row.best_score) }}</template></el-table-column>
         <el-table-column label="综合评分" width="120" align="right">
           <template #default="{ row }">{{ fmt(row.score) }}</template>
         </el-table-column>
-        <el-table-column label="交期违约(加权)" width="140" align="right">
-          <template #default="{ row }">{{ fmt(row?.metrics?.weighted_tardiness_total) }}</template>
+        <el-table-column label="交期违约（加权分钟）" width="140" align="right">
+          <template #default="{ row }">{{ $minutes(row?.metrics?.weighted_tardiness_total) }}</template>
         </el-table-column>
         <el-table-column label="能耗成本" width="120" align="right">
           <template #default="{ row }">{{ fmt(row?.metrics?.energy_cost) }}</template>
@@ -96,7 +60,7 @@
             <el-option
               v-for="r in sorted"
               :key="r.id"
-              :label="`${r.name} (makespan=${r.best_score}, score=${fmt(r.score)})`"
+              :label="`${r.name} (排程历时=${formatMinutes(r.best_score)}分钟)`"
               :value="r.id"
             />
           </el-select>
@@ -118,7 +82,7 @@
             <el-option
               v-for="r in sorted"
               :key="r.id"
-              :label="`${r.name} (makespan=${r.best_score})`"
+              :label="`${r.name} (排程历时=${formatMinutes(r.best_score)}分钟)`"
               :value="r.id"
             />
           </el-select>
@@ -126,13 +90,13 @@
         <el-table :data="deliveryRows" stripe empty-text="暂无交期预测数据">
           <el-table-column prop="job_name" label="工单" min-width="140" />
           <el-table-column label="交期" width="100" align="right">
-            <template #default="{ row }">{{ row.due_date == null ? '自动' : fmt(row.due_date) }}</template>
+            <template #default="{ row }">{{ row.due_date == null ? '自动' : $at(row.due_date) }}</template>
           </el-table-column>
           <el-table-column label="预计完工" width="110" align="right">
-            <template #default="{ row }">{{ fmt(row.predicted_completion) }}</template>
+            <template #default="{ row }">{{ $at(row.predicted_completion) }}</template>
           </el-table-column>
-          <el-table-column label="延期" width="90" align="right">
-            <template #default="{ row }">{{ fmt(row.tardiness) }}</template>
+          <el-table-column label="延期（分钟）" width="90" align="right">
+            <template #default="{ row }">{{ $minutes(row.tardiness) }}</template>
           </el-table-column>
           <el-table-column label="风险" width="100">
             <template #default="{ row }">
@@ -151,7 +115,7 @@
             <el-option
               v-for="r in sorted"
               :key="r.id"
-              :label="`${r.name} (makespan=${r.best_score})`"
+              :label="`${r.name} (排程历时=${formatMinutes(r.best_score)}分钟)`"
               :value="r.id"
             />
           </el-select>
@@ -171,8 +135,8 @@
               <el-table-column prop="machine_id" label="机台" width="90">
                 <template #default="{ row }">M{{ row.machine_id }}</template>
               </el-table-column>
-              <el-table-column prop="busy_time" label="忙碌时间" width="110" align="right">
-                <template #default="{ row }">{{ fmt(row.busy_time) }}</template>
+              <el-table-column prop="busy_time" label="忙碌时间（分钟）" width="110" align="right">
+                <template #default="{ row }">{{ $minutes(row.busy_time) }}</template>
               </el-table-column>
               <el-table-column prop="utilization" label="利用率" width="100" align="right">
                 <template #default="{ row }">{{ fmt(row.utilization * 100, 1) }}%</template>
@@ -184,7 +148,7 @@
             <el-table :data="bottleneckTardy" stripe size="small" empty-text="无延期或均未设交期">
               <el-table-column prop="job_name" label="工单" min-width="120" />
               <el-table-column prop="tardiness" label="延期量" width="100" align="right">
-                <template #default="{ row }">{{ fmt(row.tardiness) }}</template>
+                <template #default="{ row }">{{ $minutes(row.tardiness) }}</template>
               </el-table-column>
             </el-table>
           </el-col>
@@ -193,122 +157,12 @@
     </div>
   </el-card>
 
-  <el-dialog v-model="impactDialogVisible" title="重排影响评估" width="1180px" top="4vh">
-    <el-empty v-if="!impactIr" description="暂无影响评估数据" />
-    <template v-else>
-      <el-descriptions :column="4" border size="small" style="margin-bottom: 12px">
-        <el-descriptions-item label="事件">
-          {{
-            impactIr.event_type === 'machine_breakdown'
-              ? '设备故障'
-              : impactIr.event_type === 'due_date_change'
-                ? '改交期'
-                : impactIr.event_type === 'insert_order'
-                  ? '插单重排'
-                  : impactIr.event_type || '-'
-          }}
-        </el-descriptions-item>
-        <el-descriptions-item label="模式">{{ impactIr.mode || '-' }}</el-descriptions-item>
-        <el-descriptions-item v-if="impactIr.machine_id != null" label="故障机台">
-          {{ impactIr.machine_label_zh || `M${impactIr.machine_id}` }}
-        </el-descriptions-item>
-        <el-descriptions-item
-          v-if="impactIr.breakdown_start != null"
-          label="故障窗口"
-        >
-          {{ fmt(impactIr.breakdown_start) }}–{{ fmt(impactIr.breakdown_end) }} h
-        </el-descriptions-item>
-        <el-descriptions-item label="冻结时间">{{ fmt(impactIr.freeze_time) }}</el-descriptions-item>
-        <el-descriptions-item label="受影响工单">{{ impactIr.affected_jobs }}</el-descriptions-item>
-        <el-descriptions-item label="最大延期">{{ fmt(impactIr.max_delay) }}</el-descriptions-item>
-      </el-descriptions>
-      <el-tabs v-model="impactTab">
-        <el-tab-pane v-if="showGanttCompareTab" label="甘特对比" name="gantt">
-          <template v-if="hasRecoveryDualGantt">
-            <ImpactDualGantt
-              :r1-gantt="impactR1Gantt"
-              :r2-gantt="impactR2Gantt"
-              :layers="impactGanttLayers"
-              :scenarios="impactIr?.scenarios"
-              :rescheduled-keys="rescheduledOpKeys"
-              :insert-op-keys="impactIr?.gantt_layers?.insert_op_keys || []"
-              :due-date-op-keys="impactIr?.gantt_layers?.due_date_op_keys || []"
-              :event-type="impactIr?.event_type || ''"
-            />
-            <p v-if="impactIr?.improvement_vs_r1" class="hint" style="margin-top: 8px">
-              相对不重排：完工 {{ fmt(impactIr.improvement_vs_r1.makespan_delta) }} h，
-              拖期 {{ fmt(impactIr.improvement_vs_r1.tardiness_delta) }}
-            </p>
-          </template>
-          <el-alert
-            v-else
-            type="warning"
-            :closable="false"
-            show-icon
-            title="甘特数据未加载完整"
-            description="请重启后端并强刷页面后重新执行重排。"
-          />
-        </el-tab-pane>
-        <el-tab-pane v-if="recoveryScenarioRows.length" label="R0/R1/R2对比" name="recovery">
-          <el-table :data="recoveryScenarioRows" stripe size="small">
-            <el-table-column prop="label" label="场景" width="140" />
-            <el-table-column prop="makespan" label="完工时间" width="120" align="right" />
-            <el-table-column prop="weighted_tardiness_total" label="加权拖期" width="120" align="right" />
-          </el-table>
-          <p v-if="impactIr?.improvement_vs_r1" class="hint" style="margin-top: 8px">
-            相对不重排(R1) makespan 变化：{{ fmt(impactIr.improvement_vs_r1.makespan_delta) }} h
-          </p>
-        </el-tab-pane>
-        <el-tab-pane label="完工变化" name="delay">
-          <el-table :data="impactRows" stripe max-height="360">
-            <el-table-column prop="job_name" label="工单" min-width="160" />
-            <el-table-column prop="old_completion" label="原完工" width="120" align="right">
-              <template #default="{ row }">{{ fmt(row.old_completion) }}</template>
-            </el-table-column>
-            <el-table-column prop="new_completion" label="新完工" width="120" align="right">
-              <template #default="{ row }">{{ fmt(row.new_completion) }}</template>
-            </el-table-column>
-            <el-table-column prop="delta" label="变化量(+)延期" width="130" align="right">
-              <template #default="{ row }">
-                <span :style="{ color: row.delta > 0 ? '#f56c6c' : '#67c23a', fontWeight: 700 }">
-                  {{ fmt(row.delta) }}
-                </span>
-              </template>
-            </el-table-column>
-          </el-table>
-        </el-tab-pane>
-        <el-tab-pane label="承诺变化" name="commitment">
-          <el-table :data="commitmentRows" stripe max-height="360" empty-text="无承诺变化记录">
-            <el-table-column prop="job_name" label="工单" min-width="140" />
-            <el-table-column label="原风险" width="90">
-              <template #default="{ row }">
-                <el-tag v-if="row.old_risk" :type="riskTagType(row.old_risk)" size="small">{{ riskLabel(row.old_risk) }}</el-tag>
-                <span v-else>-</span>
-              </template>
-            </el-table-column>
-            <el-table-column label="新风险" width="90">
-              <template #default="{ row }">
-                <el-tag v-if="row.new_risk" :type="riskTagType(row.new_risk)" size="small">{{ riskLabel(row.new_risk) }}</el-tag>
-                <span v-else>-</span>
-              </template>
-            </el-table-column>
-            <el-table-column label="预计完工变化" width="130" align="right">
-              <template #default="{ row }">{{ fmt(row.delta) }}</template>
-            </el-table-column>
-          </el-table>
-        </el-tab-pane>
-      </el-tabs>
-    </template>
-    <template #footer>
-      <el-button @click="impactDialogVisible = false">关闭</el-button>
-    </template>
-  </el-dialog>
 
-  <MaterialCheckDialog v-model="materialCheckDialogVisible" :report="materialDialogReport" />
 
 </template>
 
 <script setup>
+import { at, formatMinutes, minutes, originOf, axis, context } from '../utils/businessTime'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -320,17 +174,7 @@ import {
   consumeReportsScheduleFromSession,
   hydrateResultsStoreFromPlan,
   isValidScheduleResults,
-  loadImpactAssessmentForPlan,
 } from '../utils/planScheduleSync'
-import MaterialCheckDialog from '../components/MaterialCheckDialog.vue'
-import ImpactDualGantt from '../components/ImpactDualGantt.vue'
-import {
-  effectiveR1Gantt,
-  effectiveR2Gantt,
-  firstImpactTab,
-  hasDualImpactGantt,
-  isDualGanttEvent,
-} from '../utils/impactReport'
 import { buildShortageMarkPoints, shortageJobIdSet } from '../utils/ganttMaterial.js'
 import { materialAlertStats } from '../utils/materialAlerts'
 import { useAssistantStore } from '../stores/useAssistantStore'
@@ -351,32 +195,7 @@ const tabs = [
   { label: '交期承诺', value: 'delivery' },
   { label: '瓶颈分析', value: 'bottleneck' },
 ]
-const impactTab = ref('delay')
 const selectedAlgoId = ref('')
-const impactDialogVisible = ref(false)
-const impactLoading = ref(false)
-const materialCheckDialogVisible = ref(false)
-
-async function openImpactAssessment() {
-  const planId = store.currentPlanId || workContext.planId
-  if (!planId) {
-    ElMessage.warning('请先加载计划')
-    return
-  }
-  impactLoading.value = true
-  try {
-    const ok = await loadImpactAssessmentForPlan(planId, {}, store)
-    if (!ok || !store.activeImpactReport) {
-      ElMessage.info('该计划暂无影响评估记录')
-      return
-    }
-    impactDialogVisible.value = true
-  } catch (e) {
-    ElMessage.error(`加载影响评估失败: ${e.response?.data?.detail || e.message}`)
-  } finally {
-    impactLoading.value = false
-  }
-}
 
 const ganttRef = ref(null)
 const convRef = ref(null)
@@ -402,93 +221,6 @@ const energyMetricMissing = computed(() => {
   if (!arr.length) return false
   return arr.every((r) => r?.metrics?.energy_cost == null)
 })
-const impactIr = computed(() => store.activeImpactReport)
-
-const rescheduleResults = computed(() => store.activeRescheduleResults)
-
-const recoveryScenarioRows = computed(() => {
-  const sc = impactIr.value?.scenarios
-  if (!sc) return []
-  const ganttByKey = {
-    r0: impactIr.value?.r0_gantt,
-    r1: impactR1Gantt.value,
-    r2: impactR2Gantt.value,
-  }
-  const msFromGantt = (gantt) => {
-    if (!Array.isArray(gantt) || !gantt.length) return null
-    return Math.max(...gantt.map((op) => Number(op.end) || 0))
-  }
-  return ['r0', 'r1', 'r2'].map((k) => {
-    const fromGantt = msFromGantt(ganttByKey[k])
-    return {
-      key: k,
-      label: sc[k]?.label || k,
-      makespan: fromGantt != null ? Number(fromGantt.toFixed(4)) : sc[k]?.makespan,
-      weighted_tardiness_total: sc[k]?.weighted_tardiness_total,
-    }
-  })
-})
-
-const impactRows = computed(() => {
-  const rows = impactIr.value?.delay_details || []
-  return rows.slice().sort((a, b) => Number(b.delta || 0) - Number(a.delta || 0))
-})
-const commitmentRows = computed(() => impactIr.value?.commitment_changes || [])
-
-const ganttFallbackOpts = computed(() => {
-  const ir = impactIr.value
-  const sid = ir?.baseline_solver
-  const baseFromResults = sid && rescheduleResults.value?.[sid]?.gantt_data
-  return {
-    baselineGantt:
-      (Array.isArray(ir?.r0_gantt) && ir.r0_gantt.length ? ir.r0_gantt : null) || baseFromResults,
-    freezeTime: ir?.freeze_time,
-    insertJobSnapshot: ir?.insert_job_snapshot,
-  }
-})
-
-const impactR1Gantt = computed(() =>
-  effectiveR1Gantt(impactIr.value, ganttFallbackOpts.value),
-)
-
-const impactR2Gantt = computed(() =>
-  effectiveR2Gantt(impactIr.value, store.results, rescheduleResults.value),
-)
-
-const hasRecoveryDualGantt = computed(() =>
-  hasDualImpactGantt(
-    impactIr.value,
-    store.results,
-    ganttFallbackOpts.value,
-    rescheduleResults.value,
-  ),
-)
-
-const showGanttCompareTab = computed(
-  () => isDualGanttEvent(impactIr.value) || hasRecoveryDualGantt.value,
-)
-
-const impactGanttLayers = computed(() => {
-  const layers = { ...(impactIr.value?.gantt_layers || {}) }
-  if (impactIr.value?.freeze_time != null) layers.freeze_time = impactIr.value.freeze_time
-  return layers
-})
-
-const rescheduledOpKeys = computed(
-  () => impactIr.value?.gantt_layers?.rescheduled_op_keys || [],
-)
-
-watch(impactDialogVisible, (open) => {
-  if (open) {
-    impactTab.value = firstImpactTab(
-      impactIr.value,
-      store.results,
-      ganttFallbackOpts.value,
-      rescheduleResults.value,
-    )
-  }
-})
-
 const deliveryRows = computed(() => {
   if (!selectedAlgoId.value || !store.results?.[selectedAlgoId.value]) return []
   return store.results[selectedAlgoId.value].delivery_predictions || []
@@ -497,7 +229,6 @@ const materialReportForAlgo = computed(() => {
   if (!selectedAlgoId.value || !store.results?.[selectedAlgoId.value]) return null
   return store.results[selectedAlgoId.value].material_report || null
 })
-const materialDialogReport = computed(() => materialReportForAlgo.value || store.materialCheck || null)
 const materialAlertStatsForAlgo = computed(() =>
   materialAlertStats(materialReportForAlgo.value?.simulation),
 )
@@ -507,7 +238,7 @@ const materialAlertSummaryText = computed(() => {
   const parts = []
   if (shortageCount) parts.push(`缺料 ${shortageCount} 条`)
   if (warningCount) parts.push(`预警 ${warningCount} 条`)
-  return `${parts.join('，')}，请查看明细或调整 BOM/补货`
+  return `${parts.join('，')}，请在物料管理中处理`
 })
 const bottleneckReport = computed(() => {
   if (!selectedAlgoId.value || !store.results?.[selectedAlgoId.value]) return null
@@ -589,10 +320,10 @@ function renderConvergence() {
         z: idx + 1,
         lineStyle: { width: 2, color, type: lineType },
         itemStyle: { color },
-        data: val.history.map((y, i) => [i + 1, Number(y)]),
+        data: val.history.map((y, i) => [i + 1, minutes(y)]),
       })
     } else {
-      const y = Number(val.best_score ?? 0)
+      const y = minutes(val.best_score ?? 0)
       series.push({
         name: `${val.name}（单次）`,
         type: 'line',
@@ -635,7 +366,7 @@ function renderConvergence() {
     },
     yAxis: {
       type: 'value',
-      name: 'Makespan',
+      name: '排程历时（分钟）',
       scale: true,
       splitLine: { show: true },
     },
@@ -750,50 +481,11 @@ function renderGantt() {
   const legendRows = Math.ceil(seriesList.length / 8)
   const bottomSpace = 30 + legendRows * 25
 
-  const layers = store.impactReport?.gantt_layers
-  const markAreas = []
-  const bw = layers?.breakdown_window || (
-    store.impactReport?.breakdown_start != null
-      ? {
-          machine_id: store.impactReport.machine_id,
-          start: store.impactReport.breakdown_start,
-          end: store.impactReport.breakdown_end,
-        }
-      : null
-  )
-  if (bw && bw.machine_id != null) {
-    const mid = Number(bw.machine_id)
-    if (machines.map(Number).includes(mid)) {
-      const y = `M-${mid}`
-      markAreas.push([
-        { xAxis: bw.start, yAxis: y, itemStyle: { color: 'rgba(245,108,108,0.45)' } },
-        { xAxis: bw.end, yAxis: y },
-      ])
-    }
-  }
-  const freezeT = layers?.freeze_time ?? store.impactReport?.freeze_time
-  if (freezeT != null && Number(freezeT) > 0 && machines.length) {
-    markAreas.push([
-      { xAxis: 0, yAxis: `M-${machines[0]}`, itemStyle: { color: 'rgba(144,147,153,0.18)' } },
-      { xAxis: freezeT, yAxis: `M-${machines[machines.length - 1]}` },
-    ])
-  }
-  if (markAreas.length) {
-    seriesList.push({
-      name: '_layers',
-      type: 'line',
-      data: [],
-      markArea: { silent: true, data: markAreas },
-      tooltip: { show: false },
-      legendHoverLink: false,
-    })
-  }
-
   ganttChart.setOption({
-    tooltip: { formatter: (p) => `<b>${p.value[6]} - ${p.value[5]}</b><br>设备: M-${p.value[4]}<br>时间: ${p.value[1]} -> ${p.value[2]}` },
+    tooltip: { formatter: (p) => `<b>${p.value[6]} - ${p.value[5]}</b><br>设备: M-${p.value[4]}<br>时间: ${at(p.value[1])} → ${at(p.value[2])}<br>持续 ${formatMinutes(p.value[2]-p.value[1])} 分钟` },
     legend: { type: 'plain', bottom: 0, left: 'center', width: '95%', itemGap: 15, itemWidth: 15, itemHeight: 10, textStyle: { fontSize: 11 } },
-    grid: { top: 30, left: 50, right: 30, bottom: bottomSpace },
-    xAxis: { min: 0, scale: true, splitLine: { show: true }, axisLabel: { color: '#909399' } },
+    grid: { top: 30, left: 50, right: 30, bottom: bottomSpace + 25 },
+    xAxis: { min: 0, scale: true, splitLine: { show: true }, ...axis() },
     yAxis: { type: 'category', data: machines.map((m) => `M-${m}`), splitLine: { show: true }, axisLabel: { fontWeight: 'bold' } },
     series: seriesList,
   })
@@ -859,7 +551,7 @@ async function saveResultToDB() {
   const result = store.results[selectedAlgoId.value]
   let planName = store.currentPlanName
   if (!planName) {
-    planName = `排程结果-[${result.name}]-${new Date().toLocaleString()}`
+    planName = `排程结果-[${result.name}]-${new Date().toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})}`
   }
 
   try {
@@ -875,6 +567,8 @@ async function saveResultToDB() {
   const payload = {
     plan_name: planName,
     jobs: store.currentPlanInput,
+    time_unit: 'hours',
+    time_origin_at: new Date(store.currentPlanOriginAt*1000).toISOString(),
     schedule_result: {
       algorithm: result.name,
       makespan: result.best_score,
@@ -990,8 +684,8 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.row { display:flex; align-items:center; gap: 12px; }
-.h { font-weight: 700; }
+.row { display:flex; align-items:center; gap: 12px; flex-wrap: wrap; }
+.h { font-weight: 700; flex-shrink: 0; white-space: nowrap; }
 .spacer { flex: 1; }
 .chart-wrap { margin-top: 8px; }
 .chart { width: 100%; height: 560px; border: 1px solid #ebeef5; border-radius: 6px; }

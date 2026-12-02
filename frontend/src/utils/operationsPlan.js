@@ -12,9 +12,10 @@ export function planRows(instance) {
   const published = Object.fromEntries(instance.schedule.map((s) => [s.task_id, s]))
   const forecast = instance.forecast?.status === 'available' ? instance.forecast.schedule : instance.schedule
   const projected = Object.fromEntries(forecast.map((s) => [s.task_id, s]))
+  const orderNames = Object.fromEntries((instance.plan?.orders || []).map(o => [o.id, o.name]))
   return instance.tasks.map((t) => {
     const row = projected[t.id] || published[t.id] || {}
-    return { ...t, ...row, id: t.id, start_at: t.actual_start_at ?? row.start_at, end_at: t.actual_end_at ?? row.end_at,
+    return { ...t, ...row, id: t.id, order_name: orderNames[t.order_id] || t.order_id, start_at: t.actual_start_at ?? row.start_at, end_at: t.actual_end_at ?? row.end_at,
       resource_id: t.resource_id || row.resource_id, forecastKnown: t.status === 'completed' || instance.forecast?.status === 'available' }
   }).sort((a, b) => (a.start_at ?? Infinity) - (b.start_at ?? Infinity))
 }

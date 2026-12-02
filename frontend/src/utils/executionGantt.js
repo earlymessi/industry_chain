@@ -3,6 +3,7 @@
  */
 
 import * as echarts from 'echarts'
+import { at, formatMinutes, axis, context } from './businessTime'
 
 const NORMAL_COLORS = ['#305680', '#008b8b', '#4682b4', '#6b8e23', '#5f9ea0', '#708090', '#2e8b57', '#778899', '#483d8b', '#00ced1', '#4169e1']
 const URGENT_COLORS = ['#d9001b', '#b03060', '#ff4500', '#8b0000', '#dc143c', '#a52a2a', '#ff6347', '#c71585']
@@ -248,7 +249,7 @@ export function buildExecutionGanttOption(ganttData, simTime = 0, opts = {}) {
       formatter: (p) => {
         const v = p.value || []
         const phaseMap = { done: '已完成', running: '进行中', pending: '未开始' }
-        return `<b>${v[6] || ''} · ${v[5] || ''}</b><br>机台 M-${v[4]}<br>${v[1]} → ${v[2]} h<br>状态: ${phaseMap[v[7]] || '-'}`
+        return `<b>${v[6] || ''} · ${v[5] || ''}</b><br>机台 M-${v[4]}<br>${at(v[1], opts.timeUnit || context.unit, opts.originAt ?? context.origin)} → ${at(v[2], opts.timeUnit || context.unit, opts.originAt ?? context.origin)}<br>持续 ${formatMinutes(v[2]-v[1], opts.timeUnit || context.unit)} 分钟<br>状态: ${phaseMap[v[7]] || '-'}`
       },
     },
     legend: {
@@ -261,16 +262,16 @@ export function buildExecutionGanttOption(ganttData, simTime = 0, opts = {}) {
       itemHeight: 8,
       textStyle: { fontSize: 11 },
     },
-    grid: { top: 36, left: 56, right: 24, bottom: bottomSpace },
+    grid: { top: 36, left: 56, right: 24, bottom: bottomSpace + 24 },
     xAxis: {
       min: 0,
       max: makespan > 0 ? makespan * 1.02 : undefined,
       scale: true,
-      name: '排程时间 (h)',
+      name: '北京时间',
       nameLocation: 'middle',
       nameGap: 28,
       splitLine: { show: true, lineStyle: { type: 'dashed', color: '#ebeef5' } },
-      axisLabel: { color: '#606266' },
+      axisLabel: { color: '#606266', formatter: value => at(value, opts.timeUnit || context.unit, opts.originAt ?? context.origin).replace(' ', '\n'), hideOverlap: true },
     },
     yAxis: {
       type: 'category',
@@ -291,7 +292,7 @@ export function buildExecutionGanttOption(ganttData, simTime = 0, opts = {}) {
         symbol: 'none',
         lineStyle: { color: '#f56c6c', width: 2, type: 'solid' },
         label: {
-          formatter: `当前 ${sim.toFixed(1)} h`,
+          formatter: `当前 ${at(sim, opts.timeUnit || context.unit, opts.originAt ?? context.origin)}`,
           position: 'insideEndTop',
           color: '#f56c6c',
           fontWeight: 'bold',
@@ -461,9 +462,9 @@ export function buildImpactGanttOption(ganttData, opts = {}) {
       formatter: (p) => {
         const v = p.value || []
         if (p.seriesName === '故障窗口' || p.seriesName === '停机窗口' || v[3] === -1) {
-          return `<b>${p.seriesName || v[6] || '窗口'}</b><br>机台 M-${v[4]}<br>${Number(v[1]).toFixed(2)} → ${Number(v[2]).toFixed(2)} h`
+          return `<b>${p.seriesName || v[6] || '窗口'}</b><br>机台 M-${v[4]}<br>${at(v[1], opts.timeUnit || context.unit, opts.originAt ?? context.origin)} → ${at(v[2], opts.timeUnit || context.unit, opts.originAt ?? context.origin)}<br>持续 ${formatMinutes(v[2]-v[1], opts.timeUnit || context.unit)} 分钟`
         }
-        return `<b>${v[6] || ''} · ${v[5] || ''}</b><br>机台 M-${v[4]}<br>${v[1]} → ${v[2]} h`
+        return `<b>${v[6] || ''} · ${v[5] || ''}</b><br>机台 M-${v[4]}<br>${at(v[1], opts.timeUnit || context.unit, opts.originAt ?? context.origin)} → ${at(v[2], opts.timeUnit || context.unit, opts.originAt ?? context.origin)}<br>持续 ${formatMinutes(v[2]-v[1], opts.timeUnit || context.unit)} 分钟`
       },
     },
     legend: {
@@ -476,13 +477,13 @@ export function buildImpactGanttOption(ganttData, opts = {}) {
       textStyle: { fontSize: 10 },
       data: legendData,
     },
-    grid: { top: opts.title ? 32 : 16, left: 48, right: 16, bottom: bottomSpace },
+    grid: { top: opts.title ? 32 : 16, left: 48, right: 16, bottom: bottomSpace + 24 },
     xAxis: {
       min: 0,
       max: makespan > 0 ? makespan * 1.02 : undefined,
       scale: true,
       splitLine: { show: true, lineStyle: { type: 'dashed', color: '#ebeef5' } },
-      axisLabel: { fontSize: 10, color: '#606266' },
+      ...axis(opts.timeUnit || context.unit, opts.originAt ?? context.origin),
     },
     yAxis: {
       type: 'category',
