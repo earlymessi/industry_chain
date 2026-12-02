@@ -28,16 +28,19 @@ Thumbs.db
 .env
 .env.local
 
-# Generated runtime artifacts
+# Business data, saved results and attachments are tracked.
+# Only local database runtime files, backups and temporary files stay ignored.
 .integration/
-data/data_foundation/artifacts/
 data/data_foundation/mongodb/
+data/data_foundation/chain_test_mongodb/
 data/backups/
-data/road_geometry/
-MASA-QMIX/evaluate_response.json
-MASA-QMIX/my_data_and_graph/historydata/
-MASA-QMIX/visual_outputs/
-MASA-QMIX/result/
+rag/langchain-agent/.git/
+rag/langchain-agent/err.txt
+**/secrets.toml
+**/.env.*
+!**/.env.example
+!frontend/.env.development
+data/transfer/*.tmp-*
 
 # IDEs
 .vscode/
