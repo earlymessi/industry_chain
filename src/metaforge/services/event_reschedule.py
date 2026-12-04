@@ -800,7 +800,20 @@ def run_machine_breakdown(
     return _ok_payload(results, impact)
 
 
+from metaforge.services.performance import measure
+
+
 def dispatch_event_reschedule(envelope: Dict[str, Any]) -> Dict[str, Any]:
+    jobs=envelope.get('base_jobs') or []
+    with measure('production.reschedule', metadata={'event_type':envelope.get('event_type'),
+            'jobs':len(jobs), 'operations':sum(len(j.get('tasks',[])) if isinstance(j,dict) else len(j.tasks) for j in jobs)}) as observation:
+        result=_dispatch_event_reschedule(envelope)
+        if result.get('error'):observation['status']='error'
+    result['performance']={'duration_sec':round(observation['duration_sec'],6)}
+    return result
+
+
+def _dispatch_event_reschedule(envelope: Dict[str, Any]) -> Dict[str, Any]:
     """根据 event_envelope 分发重排。"""
     event_type = envelope.get("event_type")
     base_jobs = envelope.get("base_jobs") or []

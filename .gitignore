@@ -23,6 +23,7 @@ Thumbs.db
 
 # Python & Jupyter logs
 *.log
+logs/performance/
 
 # Local secrets
 .env

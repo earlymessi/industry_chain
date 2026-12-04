@@ -143,3 +143,29 @@ def test_pareto_json_follows_representative_run_and_reloads(monkeypatch, tmp_pat
     result = vrp._load_existing_results(tmp_path)
     assert result['pareto_report']['point_count'] == 1
     assert result['pareto_report']['rep_run_id'] == 0
+
+
+def test_localized_chart_uses_saved_objectives_and_keeps_history_immutable(tmp_path):
+    from zhenjie import app as vrp
+    from zhenjie.localized_charts import _worktimes
+    report={'model':'calendar_multi_trip','points':[[200,100],[300,0]],'base1':[200,100],'base2':[300,0],'chosen':[300,0],
+        'solutions':[{'total_cost':200,'var_worktime':100,'vehicle_trips':[2,0],
+            'routes':[{'vehicle_id':1,'loading_start_min':0,'end_time_min':10},
+                      {'vehicle_id':1,'loading_start_min':20,'end_time_min':30}]},
+                     {'total_cost':300,'var_worktime':0,'vehicle_trips':[1,1],
+            'routes':[{'vehicle_id':1,'loading_start_min':0,'end_time_min':10},
+                      {'vehicle_id':2,'loading_start_min':20,'end_time_min':30}]}]}
+    assert _worktimes(report)=={'Baseline1':[20.,0.],'Baseline2':[10.,10.],'Stage2_Balanced':[10.,10.]}
+    raw=json.dumps(report);(tmp_path/'representative_pareto_front.json').write_text(raw,encoding='utf-8')
+    for name in ['representative_pareto_front.png','representative_vehicle_worktime_hist.png']:
+        (tmp_path/name).write_bytes(b'original historical artifact')
+        with vrp.app.test_request_context('/api/artifact/'+name):
+            response=vrp._serve_artifact(tmp_path,name)
+        assert response.mimetype=='image/png' and response.get_data().startswith(b'\x89PNG')
+        assert (tmp_path/name).read_bytes()==b'original historical artifact'
+    assert (tmp_path/'representative_pareto_front.json').read_text(encoding='utf-8')==raw
+
+
+def test_localized_histogram_does_not_guess_missing_baseline_vehicle_loads():
+    from zhenjie.localized_charts import _worktimes
+    assert _worktimes({'base1':[10,20],'base2':[20,10],'chosen':[15,15],'solutions':[]}) is None

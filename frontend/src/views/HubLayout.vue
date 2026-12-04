@@ -51,7 +51,7 @@
           </el-menu-item>
           <el-menu-item index="/home/knowledge" class="nav-item">
             <HubMenuIcon tone="knowledge"><ChatDotRound /></HubMenuIcon>
-            <span>产业链知识库</span>
+            <span>产业链资源参数知识库</span>
           </el-menu-item>
         </el-menu>
 
@@ -221,6 +221,7 @@
           <div v-if="assemblySubtitle" class="route-subtitle">{{ assemblySubtitle }}</div>
         </div>
         <div class="header-right">
+          <PerformanceLog />
           <div v-if="moduleStatusLabel" class="system-status">
             <span class="status-dot" :class="moduleStatusOnline ? 'on' : 'off'" />
             <span :class="moduleStatusOnline ? 'text-success' : 'text-warn'">{{ moduleStatusLabel }}</span>
@@ -288,6 +289,7 @@ import {
 } from '@element-plus/icons-vue'
 import { api } from '../api/client'
 import AgentChatPanel from '../components/AgentChatPanel.vue'
+import PerformanceLog from '../components/PerformanceLog.vue'
 import HubMenuIcon from '../components/HubMenuIcon.vue'
 import { useAssistantStore } from '../stores/useAssistantStore'
 import { assemblyHeaderSubtitle } from '../stores/assemblyHeader'
@@ -363,7 +365,7 @@ const routeTitleMap = {
 
 const pageTitle = computed(() => {
   if (routeTitleMap[route.path]) return routeTitleMap[route.path]
-  if (route.path.includes('/knowledge')) return '家电产业链知识库'
+  if (route.path.includes('/knowledge')) return '产业链资源参数知识库'
   if (route.path.includes('/outsourced-supply')) return '外协供应商管控'
   if (route.path.includes('/logistics-resource')) return '物流资源管控'
   return '产业链主控台'

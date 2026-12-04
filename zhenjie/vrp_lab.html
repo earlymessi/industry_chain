@@ -432,9 +432,9 @@
                                         <div class="col-md-6">
                                             <div class="fw-bold mb-2" style="font-size:13px;">对比策略</div>
                                             <div class="d-flex flex-column gap-2">
-                                                <div><span class="scheme-tag scheme-b1">Baseline1</span> <span class="text-secondary small ms-1">{{ config.defaults?.CALENDAR_MULTI_TRIP ? '成本优先分配' : '隔夜调度 + 固定成本' }}</span></div>
-                                                <div><span class="scheme-tag scheme-b2">Baseline2</span> <span class="text-secondary small ms-1">{{ config.defaults?.CALENDAR_MULTI_TRIP ? '负荷均衡优先' : '无隔夜调度基线' }}</span></div>
-                                                <div><span class="scheme-tag scheme-s2">Stage2_Balanced</span> <span class="text-secondary small ms-1">{{ config.defaults?.CALENDAR_MULTI_TRIP ? '连续日历多目标折中解' : '主算法 MO-ALNS 均衡解' }}</span></div>
+                                                <div><span class="scheme-tag scheme-b1">{{ schemeLabel('Baseline1') }}</span></div>
+                                                <div><span class="scheme-tag scheme-b2">{{ schemeLabel('Baseline2') }}</span></div>
+                                                <div><span class="scheme-tag scheme-s2">{{ schemeLabel('Stage2_Balanced') }}</span></div>
                                             </div>
                                         </div>
                                     </div>
@@ -533,7 +533,7 @@
                             <div class="col-md-3">
                                 <div class="mes-panel h-100 stat-card green">
                                     <div class="panel-body py-3">
-                                        <small class="text-muted fw-bold">最优 Stage2 运行</small>
+                                        <small class="text-muted fw-bold">折中算法最优运行</small>
                                         <h3 class="mt-2 mb-0 fw-bold text-mono">#{{ resultData.best_stage2_run_id ?? '-' }}</h3>
                                     </div>
                                 </div>
@@ -549,7 +549,7 @@
                             <div class="col-md-3">
                                 <div class="mes-panel h-100 stat-card red">
                                     <div class="panel-body py-3">
-                                        <small class="text-muted fw-bold">Stage2 平均成本</small>
+                                        <small class="text-muted fw-bold">折中算法平均成本</small>
                                         <h3 class="mt-2 mb-0 fw-bold text-mono" style="font-size:1.4rem;">{{ stage2MeanCost }}</h3>
                                     </div>
                                 </div>
@@ -577,7 +577,7 @@
                                     <tbody>
                                         <tr v-for="row in resultData.summary" :key="row.scheme"
                                             :class="{'best-row': row.scheme==='Stage2_Balanced'}">
-                                            <td><span class="scheme-tag" :class="schemeClass(row.scheme)">{{ row.scheme }}</span></td>
+                                            <td><span class="scheme-tag" :class="schemeClass(row.scheme)">{{ schemeLabel(row.scheme) }}</span></td>
                                             <td class="text-mono">{{ fmt(row.total_cost_mean) }}</td>
                                             <td class="text-mono">{{ fmt(row.total_cost_std) }}</td>
                                             <td class="text-mono">{{ fmt(row.total_cost_min) }}</td>
@@ -597,9 +597,9 @@
                                 <div class="d-flex align-items-center gap-2">
                                     <select class="form-control-mes" style="width:auto;" v-model="filterScheme">
                                         <option value="">全部策略</option>
-                                        <option value="Baseline1">Baseline1</option>
-                                        <option value="Baseline2">Baseline2</option>
-                                        <option value="Stage2_Balanced">Stage2_Balanced</option>
+                                        <option value="Baseline1">{{ schemeLabel('Baseline1') }}</option>
+                                        <option value="Baseline2">{{ schemeLabel('Baseline2') }}</option>
+                                        <option value="Stage2_Balanced">{{ schemeLabel('Stage2_Balanced') }}</option>
                                     </select>
                                 </div>
                             </div>
@@ -622,7 +622,7 @@
                                         <tr v-for="(row, idx) in filteredRuns" :key="idx"
                                             :class="{'best-row': row.scheme==='Stage2_Balanced' && row.run_id===resultData.best_stage2_run_id}">
                                             <td class="text-mono">#{{ row.run_id }}</td>
-                                            <td><span class="scheme-tag" :class="schemeClass(row.scheme)">{{ row.scheme }}</span></td>
+                                            <td><span class="scheme-tag" :class="schemeClass(row.scheme)">{{ schemeLabel(row.scheme) }}</span></td>
                                             <td class="text-mono">{{ fmt(row.total_cost) }}</td>
                                             <td class="text-mono">{{ fmt(row.total_dist_km) }}</td>
                                             <td class="text-mono">{{ row.total_routes }}</td>
@@ -702,7 +702,7 @@
                 <div v-if="page==='map'" class="h-100">
                     <div class="mes-panel h-100 d-flex flex-column" style="min-height:calc(100vh - 100px);">
                         <div class="panel-header">
-                            <span><i class="fas fa-map me-2 text-primary"></i> 最优 Stage2 Balanced 路径地图</span>
+                            <span><i class="fas fa-map me-2 text-primary"></i> 多目标折中方案路径地图</span>
                             <a class="btn btn-mes btn-mes-outline btn-sm" :href="artifactUrl('best_stage2_routes_map.html')" target="_blank">
                                 <i class="fas fa-external-link-alt me-1"></i> 新窗口打开
                             </a>
@@ -842,6 +842,13 @@ createApp({
             return n.toLocaleString(undefined, { maximumFractionDigits: digits, minimumFractionDigits: 0 });
         };
         const schemeClass = (s) => ({ Baseline1: 'scheme-b1', Baseline2: 'scheme-b2', Stage2_Balanced: 'scheme-s2' }[s] || '');
+        const schemeLabel = (s) => {
+            const calendar = resultData.value ? (resultData.value.calendar_multi_trip ?? (resultData.value.pareto_report?.model === 'calendar_multi_trip')) : config.defaults?.CALENDAR_MULTI_TRIP;
+            const labels = calendar
+                ? {Baseline1:'成本优先贪心分配', Baseline2:'负荷均衡优先贪心分配', Stage2_Balanced:'连续日历多目标帕累托折中解'}
+                : {Baseline1:'隔夜调度基线', Baseline2:'无隔夜调度基线', Stage2_Balanced:'MO-ALNS 多目标均衡解'};
+            return labels[s] || s;
+        };
         const artifactUrl = (name) => apiUrl(`/api/artifact/${name}?t=${cacheBust.value}`);
 
         const scrollTerminal = async () => {
@@ -1159,7 +1166,7 @@ createApp({
             hasCharts, hasMap, terminalRef, downloadFiles, dayOptions,
             orders, orderDay, orderKeyword, orderStats, orderEditor,
             statusLabel, statusColor, statusBadgeClass, stage2MeanCost,
-            fmt, orderWindowTime, orderWindowInput, windowMinutes, schemeClass, artifactUrl,
+            fmt, orderWindowTime, orderWindowInput, windowMinutes, schemeClass, schemeLabel, artifactUrl,
             startExperiment, stopExperiment, loadResults, fetchConfig, openSupplyParams,
             goOrders, loadOrders, openOrderEditor, saveOrder, deleteOrder,
             importOrdersCsv, exportOrdersCsv,

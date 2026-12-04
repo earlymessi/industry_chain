@@ -17,7 +17,8 @@ def _test_store_defaults():
     client = MongoClient(os.getenv('DF_TEST_MONGO_URI') or values.get('MONGO_URL') or 'mongodb://localhost:27017',
                          serverSelectionTimeoutMS=1000, connectTimeoutMS=1000)
     env_keys = ['SESSION_STORE', 'MCP_ENABLED', 'LLM_SUMMARIZE_ENABLED', 'METAFORGE_ENV_OVERRIDE',
-                'MONGO_URL', 'MONGO_DB_NAME', 'MONGO_DB', 'DATA_FOUNDATION_MODE', 'RAG_STREAMLIT_AUTOSTART']
+                'MONGO_URL', 'MONGO_DB_NAME', 'MONGO_DB', 'DATA_FOUNDATION_MODE', 'RAG_STREAMLIT_AUTOSTART',
+                'METAFORGE_PERFORMANCE_DIR']
     previous = {key: os.environ.get(key) for key in env_keys}
     os.environ["SESSION_STORE"] = "memory"
     os.environ["MCP_ENABLED"] = "0"
@@ -28,6 +29,7 @@ def _test_store_defaults():
     os.environ['MONGO_DB'] = owned_database
     os.environ['DATA_FOUNDATION_MODE'] = 'unified'
     os.environ['RAG_STREAMLIT_AUTOSTART'] = '0'
+    os.environ['METAFORGE_PERFORMANCE_DIR'] = str(Path(__file__).resolve().parents[1] / '.integration' / ('performance-tests-' + owned_database))
     connected = False
     try:
         try:

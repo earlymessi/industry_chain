@@ -1,0 +1,1013 @@
+{
+  "schema": 1,
+  "date": "2026-12-03",
+  "timezone": "Asia/Shanghai",
+  "run_id": "audit-a9c6772dbc56",
+  "program_id": "orders_409ce39965894437a03e43aa94b8b690",
+  "order_units": 160,
+  "production_jobs": 8,
+  "production_operations": 52,
+  "profile": "轻量全算法实测；不是默认训练预算",
+  "solver_params": {
+    "ts": {
+      "max_iterations": 60,
+      "neighbors_sample": 20
+    },
+    "ga": {
+      "population_size": 24,
+      "generations": 30
+    },
+    "sa": {
+      "max_iterations": 300
+    },
+    "aco": {
+      "num_ants": 10,
+      "iterations": 20
+    },
+    "q": {
+      "episodes": 20
+    },
+    "dqn-naive": {
+      "episodes": 8
+    },
+    "dqn-replay": {
+      "episodes": 8
+    },
+    "neuroevo": {
+      "pop_size": 10,
+      "generations": 5
+    },
+    "ppo": {
+      "episodes": 8
+    }
+  },
+  "weights": {
+    "makespan": 1.0,
+    "weighted_tardiness_total": 0.5,
+    "energy_cost": 0.05,
+    "machine_busy_cv": 10.0
+  },
+  "production": {
+    "spt": {
+      "name": "最短加工时间优先",
+      "runtime_sec": 0.000716,
+      "score": 29.85818632269857,
+      "benchmark_score": 100.0,
+      "improvement_pct": 0.0,
+      "error": null
+    },
+    "lpt": {
+      "name": "最长加工时间优先",
+      "runtime_sec": 0.000803,
+      "score": 29.98286086765265,
+      "benchmark_score": 99.58418062404249,
+      "improvement_pct": -0.4175556532691999,
+      "error": null
+    },
+    "mwkr": {
+      "name": "剩余工作量最大优先",
+      "runtime_sec": 0.000882,
+      "score": 26.820812053892688,
+      "benchmark_score": 111.32469167116454,
+      "improvement_pct": 10.172668346224476,
+      "error": null
+    },
+    "mopnr": {
+      "name": "剩余工序数最多优先",
+      "runtime_sec": 0.000743,
+      "score": 26.820812053892688,
+      "benchmark_score": 111.32469167116454,
+      "improvement_pct": 10.172668346224476,
+      "error": null
+    },
+    "edd": {
+      "name": "最早交期优先",
+      "runtime_sec": 0.000737,
+      "score": 29.85818632269857,
+      "benchmark_score": 100.0,
+      "improvement_pct": 0.0,
+      "error": null
+    },
+    "ts": {
+      "name": "禁忌搜索",
+      "runtime_sec": 0.285129,
+      "score": 25.416466604738407,
+      "benchmark_score": 117.4757561191928,
+      "improvement_pct": 14.876053320705262,
+      "error": null
+    },
+    "ga": {
+      "name": "遗传算法",
+      "runtime_sec": 0.19081,
+      "score": 25.71655110473841,
+      "benchmark_score": 116.10494035958439,
+      "improvement_pct": 13.871020741844715,
+      "error": null
+    },
+    "sa": {
+      "name": "模拟退火",
+      "runtime_sec": 0.071416,
+      "score": 26.258996629940473,
+      "benchmark_score": 113.70650121739345,
+      "improvement_pct": 12.054281039910148,
+      "error": null
+    },
+    "aco": {
+      "name": "蚁群算法",
+      "runtime_sec": 0.100955,
+      "score": 25.831963187065693,
+      "benchmark_score": 115.58620653984535,
+      "improvement_pct": 13.484486606515993,
+      "error": null
+    },
+    "q": {
+      "name": "Q 学习",
+      "runtime_sec": 0.01354,
+      "score": 28.21609251055182,
+      "benchmark_score": 105.8197066497874,
+      "improvement_pct": 5.4996435295817365,
+      "error": null
+    },
+    "dqn-naive": {
+      "name": "DQN 朴素版",
+      "runtime_sec": 17.650342,
+      "score": 26.224093296607144,
+      "benchmark_score": 113.85784051706986,
+      "improvement_pct": 12.171178070949152,
+      "error": null
+    },
+    "dqn-replay": {
+      "name": "DQN 经验回放",
+      "runtime_sec": 2.347961,
+      "score": 29.206270990438373,
+      "benchmark_score": 102.23210738705268,
+      "improvement_pct": 2.183372175437878,
+      "error": null
+    },
+    "neuroevo": {
+      "name": "神经进化",
+      "runtime_sec": 6.844144,
+      "score": 29.85818632269857,
+      "benchmark_score": 100.0,
+      "improvement_pct": 0.0,
+      "error": null
+    },
+    "ppo": {
+      "name": "近端策略优化",
+      "runtime_sec": 14.673379,
+      "score": 25.878130438071747,
+      "benchmark_score": 115.3799977712895,
+      "improvement_pct": 13.329864853851275,
+      "error": null
+    }
+  },
+  "baseline": {
+    "id": "fcfs",
+    "name": "先到先服务（性能基准）",
+    "score": 29.85818632269857,
+    "best_score": 8.0222,
+    "runtime_sec": 0.001807,
+    "metrics": {
+      "makespan": 8.0222,
+      "tardiness_total": 0.0,
+      "weighted_tardiness_total": 0.0,
+      "energy_cost": 319.15164666666664,
+      "machine_busy_mean": 2.091025641025641,
+      "machine_busy_std": 1.2291893470070137,
+      "machine_busy_cv": 0.587840398936524
+    }
+  },
+  "order": {
+    "run_id": 1,
+    "seed": 42,
+    "final_ep_size": 9,
+    "unique_objective_count": 9,
+    "objective_scores_verified": true,
+    "stop_reason": "iterations",
+    "completed_iterations": 50,
+    "elapsed_seconds": 22.93800000002375,
+    "fitness_evaluations": 36,
+    "obj1_mean": [
+      24194.124037500005,
+      2059.4538000000016
+    ],
+    "obj2_mean": [
+      23912.754375000004,
+      11827.89540000001
+    ],
+    "performance": {
+      "duration_sec": 23.40755
+    }
+  },
+  "reschedule": {
+    "error": null,
+    "performance": {
+      "duration_sec": 0.005255
+    }
+  },
+  "logistics": {
+    "source_history": "run-bab66c3586e149c88f0920f5dff9239e",
+    "rows": 4,
+    "performance": {
+      "duration_sec": 0.839092
+    },
+    "calendar_multi_trip": true
+  },
+  "latest_successful": {
+    "assistant.qa": {
+      "id": "0d23771aa3aa4f9395fd637c6904d62b",
+      "timestamp": "2026-12-03T09:50:32.525041+00:00",
+      "action": "assistant.qa",
+      "label": "智能助手问答",
+      "scope": "http",
+      "status": "ok",
+      "duration_sec": 7.580738,
+      "metadata": {
+        "method": "POST",
+        "http_status": 200
+      },
+      "run_id": ""
+    },
+    "knowledge.chat": {
+      "id": "950e3b1872184f0294ab39c25c836ce1",
+      "timestamp": "2026-12-03T09:50:01.526520+00:00",
+      "action": "knowledge.chat",
+      "label": "知识库完整问答",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 16.20533,
+      "metadata": {},
+      "run_id": ""
+    },
+    "knowledge.summarize": {
+      "id": "6a47003645c2403db8ed4d526e40a67e",
+      "timestamp": "2026-12-03T09:49:52.658474+00:00",
+      "action": "knowledge.summarize",
+      "label": "知识库模型总结",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 3.196513,
+      "metadata": {
+        "documents": 4
+      },
+      "run_id": ""
+    },
+    "knowledge.qa": {
+      "id": "4235c7d385e94558a33f7e77b1ddacc9",
+      "timestamp": "2026-12-03T09:49:52.658474+00:00",
+      "action": "knowledge.qa",
+      "label": "知识库检索与总结",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 5.321671,
+      "metadata": {},
+      "run_id": ""
+    },
+    "knowledge.retrieve": {
+      "id": "ac626a31235c45a3817775049ac7611e",
+      "timestamp": "2026-12-03T09:49:49.461168+00:00",
+      "action": "knowledge.retrieve",
+      "label": "知识库检索",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 2.123482,
+      "metadata": {
+        "documents": 4
+      },
+      "run_id": ""
+    },
+    "analysis.render": {
+      "id": "e50daa19d0ce473bbb18d176608e683a",
+      "timestamp": "2026-12-03T09:49:31.998076+00:00",
+      "action": "analysis.render",
+      "label": "报表分析",
+      "scope": "browser",
+      "status": "ok",
+      "duration_sec": 0.1308,
+      "metadata": {
+        "rows": 728,
+        "tab": "gantt"
+      },
+      "run_id": ""
+    },
+    "kitting.query": {
+      "id": "0820ad708a7949338141237a3502ac5d",
+      "timestamp": "2026-12-03T09:49:29.905161+00:00",
+      "action": "kitting.query",
+      "label": "齐套查询",
+      "scope": "browser",
+      "status": "ok",
+      "duration_sec": 0.0137,
+      "metadata": {
+        "rows": 40,
+        "matched": 8
+      },
+      "run_id": ""
+    },
+    "logistics.experiment": {
+      "id": "0102880128e240419b910ea2c8ec652d",
+      "timestamp": "2026-12-03T08:55:30.718740+00:00",
+      "action": "logistics.experiment",
+      "label": "物流实验",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 0.839092,
+      "metadata": {
+        "runs": 1,
+        "seed": 2026,
+        "iterations": 50,
+        "population": 20,
+        "rows": 4
+      },
+      "run_id": "audit-a9c6772dbc56"
+    },
+    "order.solve": {
+      "id": "f145e6cb46964be4bcc730a1172428db",
+      "timestamp": "2026-12-03T08:53:14.230575+00:00",
+      "action": "order.solve",
+      "label": "订单算法求解",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 23.40755,
+      "metadata": {
+        "solver": "KDCEA",
+        "seed": 42,
+        "iterations": 50,
+        "population": 100,
+        "max_seconds": 30,
+        "orders": 2,
+        "units": 160,
+        "stop_reason": "iterations",
+        "fitness_evaluations": 36
+      },
+      "run_id": "audit-a9c6772dbc56"
+    },
+    "production.reschedule": {
+      "id": "43fe6a7a10904b3bbdbf954d39b98fa2",
+      "timestamp": "2026-12-03T08:52:38.256624+00:00",
+      "action": "production.reschedule",
+      "label": "故障/异常重排",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 0.005255,
+      "metadata": {
+        "event_type": "machine_breakdown",
+        "jobs": 8,
+        "operations": 52
+      },
+      "run_id": "audit-a9c6772dbc56"
+    },
+    "production.solve": {
+      "id": "8cfb6f49f8ca4a74a611c7119155e393",
+      "timestamp": "2026-12-03T08:52:38.254632+00:00",
+      "action": "production.solve",
+      "label": "生产算法运算",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 0.001143,
+      "metadata": {
+        "solver": "spt",
+        "jobs": 8,
+        "operations": 51,
+        "seed": 42,
+        "score": 29.645117269289457,
+        "makespan": 8.2722,
+        "benchmark_score": null,
+        "improvement_pct": null,
+        "baseline_objective": null,
+        "iterations": null,
+        "population": null
+      },
+      "run_id": "audit-a9c6772dbc56"
+    }
+  },
+  "browser": {
+    "query": "查询\n8条 · 查询耗时 0.0137 秒",
+    "matched": 8,
+    "errors": [],
+    "knowledge_elapsed_seconds": 16.58,
+    "knowledge_errors": []
+  },
+  "model_qa": {
+    "llm_used": true,
+    "llm_status": "used",
+    "llm_model": "deepseek-v4-pro",
+    "elapsed_seconds": 8.59,
+    "same_run": true,
+    "same_plan_revision": true,
+    "same_constraints": true
+  },
+  "business_program_unchanged": true,
+  "scope_note": "订单160台；生产为其中一批；物流使用已有完整320台四路线历史输入，不是同一订单全链路延迟测试。",
+  "records": [
+    {
+      "id": "0d23771aa3aa4f9395fd637c6904d62b",
+      "timestamp": "2026-12-03T09:50:32.525041+00:00",
+      "action": "assistant.qa",
+      "label": "智能助手问答",
+      "scope": "http",
+      "status": "ok",
+      "duration_sec": 7.580738,
+      "metadata": {
+        "method": "POST",
+        "http_status": 200
+      },
+      "run_id": ""
+    },
+    {
+      "id": "8ee11878fd0a48eca7a9450819bba884",
+      "timestamp": "2026-12-03T09:50:32.451386+00:00",
+      "action": "assistant.qa",
+      "label": "智能助手问答",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 6.552509,
+      "metadata": {
+        "rows": 3184,
+        "model": "deepseek-v4-pro"
+      },
+      "run_id": ""
+    },
+    {
+      "id": "950e3b1872184f0294ab39c25c836ce1",
+      "timestamp": "2026-12-03T09:50:01.526520+00:00",
+      "action": "knowledge.chat",
+      "label": "知识库完整问答",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 16.20533,
+      "metadata": {},
+      "run_id": ""
+    },
+    {
+      "id": "6a47003645c2403db8ed4d526e40a67e",
+      "timestamp": "2026-12-03T09:49:52.658474+00:00",
+      "action": "knowledge.summarize",
+      "label": "知识库模型总结",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 3.196513,
+      "metadata": {
+        "documents": 4
+      },
+      "run_id": ""
+    },
+    {
+      "id": "4235c7d385e94558a33f7e77b1ddacc9",
+      "timestamp": "2026-12-03T09:49:52.658474+00:00",
+      "action": "knowledge.qa",
+      "label": "知识库检索与总结",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 5.321671,
+      "metadata": {},
+      "run_id": ""
+    },
+    {
+      "id": "f3e24e3fd764479abe8294fa7135d5fc",
+      "timestamp": "2026-12-03T09:49:51.357800+00:00",
+      "action": "assistant.qa",
+      "label": "智能助手问答",
+      "scope": "browser",
+      "status": "ok",
+      "duration_sec": 19.5168,
+      "metadata": {},
+      "run_id": ""
+    },
+    {
+      "id": "97d44b87913e42b781644575a1247bb1",
+      "timestamp": "2026-12-03T09:49:50.367389+00:00",
+      "action": "assistant.qa",
+      "label": "智能助手问答",
+      "scope": "http",
+      "status": "ok",
+      "duration_sec": 18.490651,
+      "metadata": {
+        "method": "POST",
+        "http_status": 200
+      },
+      "run_id": ""
+    },
+    {
+      "id": "ac626a31235c45a3817775049ac7611e",
+      "timestamp": "2026-12-03T09:49:49.461168+00:00",
+      "action": "knowledge.retrieve",
+      "label": "知识库检索",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 2.123482,
+      "metadata": {
+        "documents": 4
+      },
+      "run_id": ""
+    },
+    {
+      "id": "e50daa19d0ce473bbb18d176608e683a",
+      "timestamp": "2026-12-03T09:49:31.998076+00:00",
+      "action": "analysis.render",
+      "label": "报表分析",
+      "scope": "browser",
+      "status": "ok",
+      "duration_sec": 0.1308,
+      "metadata": {
+        "rows": 728,
+        "tab": "gantt"
+      },
+      "run_id": ""
+    },
+    {
+      "id": "ee2dad0794c64a0c80a0a027d2c807d6",
+      "timestamp": "2026-12-03T09:49:31.313479+00:00",
+      "action": "analysis.render",
+      "label": "报表分析",
+      "scope": "browser",
+      "status": "ok",
+      "duration_sec": 0.2769,
+      "metadata": {
+        "rows": 728,
+        "tab": "overview"
+      },
+      "run_id": ""
+    },
+    {
+      "id": "0820ad708a7949338141237a3502ac5d",
+      "timestamp": "2026-12-03T09:49:29.905161+00:00",
+      "action": "kitting.query",
+      "label": "齐套查询",
+      "scope": "browser",
+      "status": "ok",
+      "duration_sec": 0.0137,
+      "metadata": {
+        "rows": 40,
+        "matched": 8
+      },
+      "run_id": ""
+    },
+    {
+      "id": "1b88c747a7264b3c84ddd19f7801f42e",
+      "timestamp": "2026-12-03T09:48:17.467840+00:00",
+      "action": "analysis.render",
+      "label": "报表分析",
+      "scope": "browser",
+      "status": "ok",
+      "duration_sec": 0.179,
+      "metadata": {
+        "rows": 728,
+        "tab": "overview"
+      },
+      "run_id": ""
+    },
+    {
+      "id": "884a4dbad7054545ae62e86741c5d065",
+      "timestamp": "2026-12-03T09:48:16.089218+00:00",
+      "action": "kitting.query",
+      "label": "齐套查询",
+      "scope": "browser",
+      "status": "ok",
+      "duration_sec": 0.0138,
+      "metadata": {
+        "rows": 40,
+        "matched": 8
+      },
+      "run_id": ""
+    },
+    {
+      "id": "0102880128e240419b910ea2c8ec652d",
+      "timestamp": "2026-12-03T08:55:30.718740+00:00",
+      "action": "logistics.experiment",
+      "label": "物流实验",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 0.839092,
+      "metadata": {
+        "runs": 1,
+        "seed": 2026,
+        "iterations": 50,
+        "population": 20,
+        "rows": 4
+      },
+      "run_id": "audit-a9c6772dbc56"
+    },
+    {
+      "id": "70d4ed097a0b4f61a4ad362db17a5fed",
+      "timestamp": "2026-12-03T08:54:25.561965+00:00",
+      "action": "logistics.experiment",
+      "label": "物流实验",
+      "scope": "compute",
+      "status": "error",
+      "duration_sec": 0.000192,
+      "metadata": {
+        "runs": 1,
+        "seed": 2026,
+        "iterations": 50,
+        "population": 20,
+        "rows": 6
+      },
+      "run_id": "audit-a9c6772dbc56"
+    },
+    {
+      "id": "f145e6cb46964be4bcc730a1172428db",
+      "timestamp": "2026-12-03T08:53:14.230575+00:00",
+      "action": "order.solve",
+      "label": "订单算法求解",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 23.40755,
+      "metadata": {
+        "solver": "KDCEA",
+        "seed": 42,
+        "iterations": 50,
+        "population": 100,
+        "max_seconds": 30,
+        "orders": 2,
+        "units": 160,
+        "stop_reason": "iterations",
+        "fitness_evaluations": 36
+      },
+      "run_id": "audit-a9c6772dbc56"
+    },
+    {
+      "id": "43fe6a7a10904b3bbdbf954d39b98fa2",
+      "timestamp": "2026-12-03T08:52:38.256624+00:00",
+      "action": "production.reschedule",
+      "label": "故障/异常重排",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 0.005255,
+      "metadata": {
+        "event_type": "machine_breakdown",
+        "jobs": 8,
+        "operations": 52
+      },
+      "run_id": "audit-a9c6772dbc56"
+    },
+    {
+      "id": "8cfb6f49f8ca4a74a611c7119155e393",
+      "timestamp": "2026-12-03T08:52:38.254632+00:00",
+      "action": "production.solve",
+      "label": "生产算法运算",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 0.001143,
+      "metadata": {
+        "solver": "spt",
+        "jobs": 8,
+        "operations": 51,
+        "seed": 42,
+        "score": 29.645117269289457,
+        "makespan": 8.2722,
+        "benchmark_score": null,
+        "improvement_pct": null,
+        "baseline_objective": null,
+        "iterations": null,
+        "population": null
+      },
+      "run_id": "audit-a9c6772dbc56"
+    },
+    {
+      "id": "2bb2c0e6012248d19211bd42095f0c31",
+      "timestamp": "2026-12-03T08:52:38.227771+00:00",
+      "action": "production.solve",
+      "label": "生产算法运算",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 14.673379,
+      "metadata": {
+        "solver": "ppo",
+        "jobs": 8,
+        "operations": 52,
+        "seed": 42,
+        "score": 25.878130438071747,
+        "makespan": 6.176399999999999,
+        "benchmark_score": 115.3799977712895,
+        "improvement_pct": 13.329864853851275,
+        "baseline_objective": 29.85818632269857,
+        "iterations": 8,
+        "population": null
+      },
+      "run_id": "audit-a9c6772dbc56"
+    },
+    {
+      "id": "f9da9bfa64344d819daf36628085ac6d",
+      "timestamp": "2026-12-03T08:52:23.552269+00:00",
+      "action": "production.solve",
+      "label": "生产算法运算",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 6.844144,
+      "metadata": {
+        "solver": "neuroevo",
+        "jobs": 8,
+        "operations": 52,
+        "seed": 42,
+        "score": 29.85818632269857,
+        "makespan": 8.0222,
+        "benchmark_score": 100.0,
+        "improvement_pct": 0.0,
+        "baseline_objective": 29.85818632269857,
+        "iterations": 5,
+        "population": null
+      },
+      "run_id": "audit-a9c6772dbc56"
+    },
+    {
+      "id": "5f3c9d110d2242da82e262df8ee80cac",
+      "timestamp": "2026-12-03T08:52:16.706142+00:00",
+      "action": "production.solve",
+      "label": "生产算法运算",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 2.347961,
+      "metadata": {
+        "solver": "dqn-replay",
+        "jobs": 8,
+        "operations": 52,
+        "seed": 42,
+        "score": 29.206270990438373,
+        "makespan": 8.0222,
+        "benchmark_score": 102.23210738705268,
+        "improvement_pct": 2.183372175437878,
+        "baseline_objective": 29.85818632269857,
+        "iterations": 8,
+        "population": null
+      },
+      "run_id": "audit-a9c6772dbc56"
+    },
+    {
+      "id": "f733d23106584ac590d2edc05c2348bc",
+      "timestamp": "2026-12-03T08:52:14.355570+00:00",
+      "action": "production.solve",
+      "label": "生产算法运算",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 17.650342,
+      "metadata": {
+        "solver": "dqn-naive",
+        "jobs": 8,
+        "operations": 52,
+        "seed": 42,
+        "score": 26.224093296607144,
+        "makespan": 6.480533333333334,
+        "benchmark_score": 113.85784051706986,
+        "improvement_pct": 12.171178070949152,
+        "baseline_objective": 29.85818632269857,
+        "iterations": 8,
+        "population": null
+      },
+      "run_id": "audit-a9c6772dbc56"
+    },
+    {
+      "id": "b4e3026c58a045e1b5c5a7ff0d8c5f12",
+      "timestamp": "2026-12-03T08:51:56.704336+00:00",
+      "action": "production.solve",
+      "label": "生产算法运算",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 0.01354,
+      "metadata": {
+        "solver": "q",
+        "jobs": 8,
+        "operations": 52,
+        "seed": 42,
+        "score": 28.21609251055182,
+        "makespan": 7.661083333333333,
+        "benchmark_score": 105.8197066497874,
+        "improvement_pct": 5.4996435295817365,
+        "baseline_objective": 29.85818632269857,
+        "iterations": 20,
+        "population": null
+      },
+      "run_id": "audit-a9c6772dbc56"
+    },
+    {
+      "id": "961ac6863a214df98bc665d094f0f02b",
+      "timestamp": "2026-12-03T08:51:56.689335+00:00",
+      "action": "production.solve",
+      "label": "生产算法运算",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 0.100955,
+      "metadata": {
+        "solver": "aco",
+        "jobs": 8,
+        "operations": 52,
+        "seed": 42,
+        "score": 25.831963187065693,
+        "makespan": 6.558349999999999,
+        "benchmark_score": 115.58620653984535,
+        "improvement_pct": 13.484486606515993,
+        "baseline_objective": 29.85818632269857,
+        "iterations": 20,
+        "population": 10
+      },
+      "run_id": "audit-a9c6772dbc56"
+    },
+    {
+      "id": "9f25a95bf2b54bf68bcc404f279a4419",
+      "timestamp": "2026-12-03T08:51:56.586341+00:00",
+      "action": "production.solve",
+      "label": "生产算法运算",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 0.071416,
+      "metadata": {
+        "solver": "sa",
+        "jobs": 8,
+        "operations": 52,
+        "seed": 42,
+        "score": 26.258996629940473,
+        "makespan": 7.280549999999999,
+        "benchmark_score": 113.70650121739345,
+        "improvement_pct": 12.054281039910148,
+        "baseline_objective": 29.85818632269857,
+        "iterations": 300,
+        "population": null
+      },
+      "run_id": "audit-a9c6772dbc56"
+    },
+    {
+      "id": "4ff06e337f2c47449322b566277fe37a",
+      "timestamp": "2026-12-03T08:51:56.514335+00:00",
+      "action": "production.solve",
+      "label": "生产算法运算",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 0.19081,
+      "metadata": {
+        "solver": "ga",
+        "jobs": 8,
+        "operations": 52,
+        "seed": 42,
+        "score": 25.71655110473841,
+        "makespan": 6.50415,
+        "benchmark_score": 116.10494035958439,
+        "improvement_pct": 13.871020741844715,
+        "baseline_objective": 29.85818632269857,
+        "iterations": 30,
+        "population": 24
+      },
+      "run_id": "audit-a9c6772dbc56"
+    },
+    {
+      "id": "b8e7965275a44f82a8b3889cd65f4298",
+      "timestamp": "2026-12-03T08:51:56.322316+00:00",
+      "action": "production.solve",
+      "label": "生产算法运算",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 0.285129,
+      "metadata": {
+        "solver": "ts",
+        "jobs": 8,
+        "operations": 52,
+        "seed": 42,
+        "score": 25.416466604738407,
+        "makespan": 6.725033333333333,
+        "benchmark_score": 117.4757561191928,
+        "improvement_pct": 14.876053320705262,
+        "baseline_objective": 29.85818632269857,
+        "iterations": 60,
+        "population": null
+      },
+      "run_id": "audit-a9c6772dbc56"
+    },
+    {
+      "id": "bd1a40fdf888463dafb450be257c5b5e",
+      "timestamp": "2026-12-03T08:51:56.035583+00:00",
+      "action": "production.solve",
+      "label": "生产算法运算",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 0.000737,
+      "metadata": {
+        "solver": "edd",
+        "jobs": 8,
+        "operations": 52,
+        "seed": 42,
+        "score": 29.85818632269857,
+        "makespan": 8.0222,
+        "benchmark_score": 100.0,
+        "improvement_pct": 0.0,
+        "baseline_objective": 29.85818632269857,
+        "iterations": null,
+        "population": null
+      },
+      "run_id": "audit-a9c6772dbc56"
+    },
+    {
+      "id": "e567394f779f4d088ecdfc7a07002981",
+      "timestamp": "2026-12-03T08:51:56.033581+00:00",
+      "action": "production.solve",
+      "label": "生产算法运算",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 0.000743,
+      "metadata": {
+        "solver": "mopnr",
+        "jobs": 8,
+        "operations": 52,
+        "seed": 42,
+        "score": 26.820812053892688,
+        "makespan": 6.980533333333334,
+        "benchmark_score": 111.32469167116454,
+        "improvement_pct": 10.172668346224476,
+        "baseline_objective": 29.85818632269857,
+        "iterations": null,
+        "population": null
+      },
+      "run_id": "audit-a9c6772dbc56"
+    },
+    {
+      "id": "22f53b96f8da45e29445386a72b1e70a",
+      "timestamp": "2026-12-03T08:51:56.031582+00:00",
+      "action": "production.solve",
+      "label": "生产算法运算",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 0.000882,
+      "metadata": {
+        "solver": "mwkr",
+        "jobs": 8,
+        "operations": 52,
+        "seed": 42,
+        "score": 26.820812053892688,
+        "makespan": 6.980533333333334,
+        "benchmark_score": 111.32469167116454,
+        "improvement_pct": 10.172668346224476,
+        "baseline_objective": 29.85818632269857,
+        "iterations": null,
+        "population": null
+      },
+      "run_id": "audit-a9c6772dbc56"
+    },
+    {
+      "id": "ca075ac7660944f5b6fceaafffd1312a",
+      "timestamp": "2026-12-03T08:51:56.029578+00:00",
+      "action": "production.solve",
+      "label": "生产算法运算",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 0.000803,
+      "metadata": {
+        "solver": "lpt",
+        "jobs": 8,
+        "operations": 52,
+        "seed": 42,
+        "score": 29.98286086765265,
+        "makespan": 8.5222,
+        "benchmark_score": 99.58418062404249,
+        "improvement_pct": -0.4175556532691999,
+        "baseline_objective": 29.85818632269857,
+        "iterations": null,
+        "population": null
+      },
+      "run_id": "audit-a9c6772dbc56"
+    },
+    {
+      "id": "4572be39ab9e43919e1fd6f82f23802c",
+      "timestamp": "2026-12-03T08:51:56.022839+00:00",
+      "action": "production.solve",
+      "label": "生产算法运算",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 0.000716,
+      "metadata": {
+        "solver": "spt",
+        "jobs": 8,
+        "operations": 52,
+        "seed": 42,
+        "score": 29.85818632269857,
+        "makespan": 8.0222,
+        "benchmark_score": 100.0,
+        "improvement_pct": 0.0,
+        "baseline_objective": 29.85818632269857,
+        "iterations": null,
+        "population": null
+      },
+      "run_id": "audit-a9c6772dbc56"
+    },
+    {
+      "id": "322bbed905d1463389f9041301d3cb94",
+      "timestamp": "2026-12-03T08:51:56.020838+00:00",
+      "action": "production.solve",
+      "label": "生产算法运算",
+      "scope": "compute",
+      "status": "ok",
+      "duration_sec": 0.001807,
+      "metadata": {
+        "solver": "fcfs",
+        "jobs": 8,
+        "operations": 52,
+        "seed": 42,
+        "score": 29.85818632269857,
+        "makespan": 8.0222,
+        "benchmark_score": null,
+        "improvement_pct": null,
+        "baseline_objective": null,
+        "iterations": null,
+        "population": null
+      },
+      "run_id": "audit-a9c6772dbc56"
+    }
+  ]
+}

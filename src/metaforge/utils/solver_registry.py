@@ -13,7 +13,7 @@ from typing import Any, Callable, Dict, List, Optional, Type
 from metaforge.solvers.ant_colony import AntColonySolver
 from metaforge.solvers.dqn_solver import DQNAgentSolver, DQNAgentSolverReplay
 from metaforge.solvers.genetic_algorithm import GeneticAlgorithmSolver
-from metaforge.solvers.heuristic_rules import EDDSolver, LPTSolver, MOPNRSolver, MWKRSolver, SPTSolver
+from metaforge.solvers.heuristic_rules import EDDSolver, FCFSSolver, LPTSolver, MOPNRSolver, MWKRSolver, SPTSolver
 from metaforge.solvers.neuroevolution_solver import NeuroevolutionSolver
 from metaforge.solvers.ppo_solver import PPOSolver
 from metaforge.solvers.q_learning import QAgentSolver
@@ -121,6 +121,13 @@ def _register(spec: SolverSpec) -> None:
 
 
 # --- 规则启发式 ---
+_register(_spec(
+    "fcfs", FCFSSolver, "FCFS", "先到先服务（性能基准）", "rule",
+    "按输入工单顺序分派，使用原资源约束与解码器，作为可复现基准。",
+    "按工单输入顺序构造全部工序；不人为增加等待，不承诺其他算法必然胜出。",
+    "rule_construct", False, speed="fast", quality_tier="fast_heuristic",
+    nl_keywords=["FCFS", "先到先服务"],
+))
 _register(_spec(
     "spt", SPTSolver, "SPT", "最短加工时间优先",
     "rule",

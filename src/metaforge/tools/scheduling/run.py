@@ -112,6 +112,7 @@ def _handle_scheduling_run(params: Dict[str, Any], ctx: ToolContext) -> ToolResu
         weights=weights,
         resource_config=resource_config,
         random_seed=random_seed,
+        include_benchmark=True,
     )
 
     data = {

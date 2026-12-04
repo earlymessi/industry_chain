@@ -462,6 +462,10 @@ async def lifespan(app: FastAPI):
 # 3. 实例化 FastAPI
 # ==========================================
 app = FastAPI(lifespan=lifespan)
+from metaforge.services.performance_api import router as performance_router
+from metaforge.services.performance import PerformanceMiddleware
+app.include_router(performance_router)
+app.add_middleware(PerformanceMiddleware)
 app.add_api_route('/shared/business-time.js', _business_time_script, methods=['GET'], include_in_schema=False)
 
 from metaforge.data_foundation.config import FoundationConfig
@@ -1611,6 +1615,7 @@ def _run_comparison_blocking(
         resource_config=resource_config,
         random_seed=req.random_seed,
         solver_params=req.solver_params,
+        include_benchmark=True,
     )
 
     name_map = job_name_map if req.custom_data else {}

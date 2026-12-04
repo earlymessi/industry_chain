@@ -2066,7 +2066,11 @@ def make_map_multi_day(depots: List[Depot],
 # =========================================================
 # PLOTS
 # =========================================================
-def plot_pareto_with_baselines(pareto_points, base1, base2, chosen=None, out_png="representative_pareto_front.png"):
+def plot_pareto_with_baselines(pareto_points, base1, base2, chosen=None, out_png="representative_pareto_front.png", calendar=None):
+    if calendar is not None and chosen is not None:
+        from zhenjie.localized_charts import pareto_png
+        Path(out_png).write_bytes(pareto_png(pareto_points,base1,base2,chosen,calendar=calendar))
+        return
     from zhenjie.pareto_report import unique_points
     pts = unique_points(pareto_points)
     xs = [p[0] for p in pts]
@@ -2106,7 +2110,11 @@ def plot_pareto_with_baselines(pareto_points, base1, base2, chosen=None, out_png
     print(f"[PLOT] saved: {out_png}")
 
 
-def plot_vehicle_worktime_histograms(b1_Ak, b2_Ak, alns_Ak, out_png="representative_vehicle_worktime_hist.png"):
+def plot_vehicle_worktime_histograms(b1_Ak, b2_Ak, alns_Ak, out_png="representative_vehicle_worktime_hist.png", calendar=None):
+    if calendar is not None:
+        from zhenjie.localized_charts import worktime_png
+        Path(out_png).write_bytes(worktime_png(dict(Baseline1=b1_Ak,Baseline2=b2_Ak,Stage2_Balanced=alns_Ak),calendar=calendar))
+        return
     veh_ids = np.arange(1, len(b1_Ak) + 1)
 
     fig, axes = plt.subplots(3, 1, figsize=(12, 10), sharex=True)
@@ -2839,7 +2847,7 @@ def run_multi_experiments(instance: Dict[str, Any], cfg: Dict[str, Any], on_prog
                 "n_runs": n_runs,
                 "message": (
                     f"完成第 {run_id + 1}/{n_runs} 次实验 | "
-                    f"Stage2成本={s2['total_cost']:.2f} | "
+                    f"折中方案成本={s2['total_cost']:.2f} | "
                     f"里程={s2['total_dist_km']:.2f}km"
                 ),
                 "stage2_cost": float(s2["total_cost"]),
@@ -2893,6 +2901,7 @@ def produce_representative_figures(rep_run_id: int, all_run_data: List[Dict[str,
                          (b2['cost'], b2['var_worktime']), balanced, cfg)
     report['rep_run_id'] = rep_run_id
     report.update(run['stage2'].get('calendar_report') or {})
+    report['vehicle_worktimes']={'Baseline1':list(b1['Ak']),'Baseline2':list(b2['Ak']),'Stage2_Balanced':list(run['stage2']['balanced_Ak'])}
     Path(cfg['REP_PARETO_JSON']).write_text(json.dumps(report, ensure_ascii=False), encoding='utf-8')
 
     plot_pareto_with_baselines(
@@ -2900,14 +2909,14 @@ def produce_representative_figures(rep_run_id: int, all_run_data: List[Dict[str,
         base1=(b1["cost"], b1["var_worktime"]),
         base2=(b2["cost"], b2["var_worktime"]),
         chosen=balanced,
-        out_png=cfg["REP_PARETO_PNG"]
+        out_png=cfg["REP_PARETO_PNG"],calendar=bool(cfg.get('CALENDAR_MULTI_TRIP'))
     )
 
     plot_vehicle_worktime_histograms(
         b1["Ak"],
         b2["Ak"],
         run["stage2"]["balanced_Ak"],
-        out_png=cfg["REP_WORKTIME_PNG"]
+        out_png=cfg["REP_WORKTIME_PNG"],calendar=bool(cfg.get('CALENDAR_MULTI_TRIP'))
     )
 
 
@@ -2950,6 +2959,22 @@ def produce_best_stage2_outputs(best_run_id: int, all_run_data: List[Dict[str, A
 # MAIN
 # =========================================================
 def run_pipeline(
+    cfg_overrides: Optional[Dict[str, Any]] = None,
+    on_progress=None,
+    should_stop=None,
+    day_frames: Optional[List[pd.DataFrame]] = None,
+) -> Dict[str, Any]:
+    from metaforge.services.performance import measure
+    cfg={**CFG, **(cfg_overrides or {})}
+    with measure('logistics.experiment', metadata={'runs':cfg['N_RUNS'],'seed':cfg['SEED'],
+            'iterations':cfg['N_ITERS'],'population':cfg['N_PARTICLES'],
+            'rows':sum(len(frame) for frame in day_frames) if day_frames is not None else None}) as observation:
+        result=_run_pipeline(cfg_overrides,on_progress,should_stop,day_frames)
+    result['performance']={'duration_sec':round(observation['duration_sec'],6)}
+    return result
+
+
+def _run_pipeline(
     cfg_overrides: Optional[Dict[str, Any]] = None,
     on_progress=None,
     should_stop=None,
@@ -3043,6 +3068,7 @@ def run_pipeline(
         "n_runs": int(cfg["N_RUNS"]),
         "rep_run_id": int(rep_run_id),
         "best_stage2_run_id": int(best_stage2_run_id),
+        "calendar_multi_trip":bool(cfg.get('CALENDAR_MULTI_TRIP')),
         "pareto_report": json.loads(Path(cfg['REP_PARETO_JSON']).read_text(encoding='utf-8')),
         "summary": df_summary.to_dict(orient="records"),
         "best_runs": df_best.to_dict(orient="records"),

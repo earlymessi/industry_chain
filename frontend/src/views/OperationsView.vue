@@ -87,6 +87,10 @@
             <el-input v-model="question" type="textarea" :rows="3" maxlength="4000" placeholder="输入问题或运行变化，Enter 发送，Shift+Enter 换行" :disabled="asking" @keydown="onAgentKeydown" />
             <el-button type="primary" class="full agent-analyze" :loading="asking" :disabled="!online || !question.trim()" @click="askAssistant()">分析并给出建议</el-button>
             <div class="agent-shortcuts"><el-button size="small" :disabled="!online || asking" @click="askAssistant('巡检当前计划')">巡检</el-button><el-button size="small" :disabled="!online || asking" @click="askAssistant('分析当前已登记异常的影响')">分析影响</el-button></div>
+            <div v-if="assistantQuestion" class="agent-question">
+              <span>{{assistantQuestion}}</span>
+              <small v-if="chatTimingLabel(assistantDuration,asking,assistantResult?.status==='failed')" role="status" title="包含运行状态读取、业务工具与回答生成">{{chatTimingLabel(assistantDuration,asking,assistantResult?.status==='failed')}}</small>
+            </div>
             <p v-if="asking" class="agent-progress" role="status">正在读取运行状态并请求大模型…</p>
             <div v-if="assistantResult" class="agent-answer" aria-live="polite">
               <small v-if="assistantResult.status !== 'failed'" class="agent-answer-source">{{assistantResult.llm_used ? `AI 回答 · ${assistantResult.llm_model || '大模型'}` : '业务工具结果'}}</small>
@@ -186,6 +190,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Calendar, Connection, ArrowDown, SetUp, Box, Van, Tools } from '@element-plus/icons-vue'
 import { useOperationsStore } from '../stores/useOperationsStore'
 import { api } from '../api/client'
+import { chatTimingLabel } from '../utils/chatTiming'
 import OperationsTimeline from '../components/operations/OperationsTimeline.vue'
 import OrderMasterTimeline from '../components/operations/OrderMasterTimeline.vue'
 import { liveTimelineWindow } from '../utils/timelineNavigation'
@@ -239,7 +244,8 @@ function navigateTimeline(window) { manualWindow.value = {...window} }
 function resumeTimeline() { manualWindow.value = null }
 watch(hours, value => { if (manualWindow.value) { const range=manualWindow.value; manualWindow.value=liveTimelineWindow(range.begin+(range.end-range.begin)*.2,value) } })
 watch(() => instance.value?.run_id, resumeTimeline)
-watch(() => instance.value?.constraint_version, () => {assistantResult.value=null})
+watch(() => instance.value?.constraint_version, () => {assistantResult.value=null;assistantQuestion.value='';assistantDuration.value=null})
+watch(() => instance.value?.run_id, () => {assistantQuestion.value='';assistantDuration.value=null})
 const rangeLabel = computed(() => hours.value === 4 ? `${fmt(viewWindow.value.begin)}—${fmt(viewWindow.value.end)}` : `${dayLabel(viewWindow.value.begin)}—${dayLabel(viewWindow.value.end - 1)}`)
 const rows = computed(() => planRows(instance.value))
 const visibleTasks = computed(() => visiblePlanRows(instance.value, viewWindow.value, stage.value, hours.value === 4 && followingCurrent.value ? store.now : null))
@@ -367,6 +373,7 @@ async function submitEvent() {
 }
 
 const question = ref(''), asking = ref(false), assistantResult = ref(null)
+const assistantQuestion=ref(''),assistantDuration=ref(null)
 const agentStatus = computed(() => {
   if(asking.value)return '分析中'
   if(jobRunning.value || (needsAdjustment.value && assistantResult.value?.adjustment_id && store.adjustment?.id!==assistantResult.value.adjustment_id))return '计算中'
@@ -395,6 +402,9 @@ async function askAssistant(message) {
   if(typeof message==='string')question.value=message
   if(!question.value.trim() || asking.value || !instance.value)return
   const run=instance.value.run_id,version=instance.value.constraint_version
+  const started=performance.now()
+  assistantQuestion.value=question.value.trim()
+  assistantDuration.value=null
   asking.value=true
   assistantResult.value=null
   try{
@@ -417,7 +427,10 @@ async function askAssistant(message) {
       const detail=e.response?.data?.detail
       assistantResult.value={status:'failed',summary:e.code==='ECONNABORTED' ? '回答等待超时，请重试；当前运行继续。' : typeof detail==='string' ? detail : '暂时无法取得回答，请检查后端连接后重试。',llm_used:false}
     }
-  }finally{asking.value=false}
+  }finally{
+    if(run===instance.value?.run_id && version===instance.value?.constraint_version)assistantDuration.value=(performance.now()-started)/1000
+    asking.value=false
+  }
 }
 
 const planSource = ref('production'), planStart = ref(''), productionId = ref(''), productionSolver = ref(''), planJson = ref(''), preview = ref(null), managing = ref(false), allowReplay = ref(false)
@@ -459,6 +472,8 @@ onUnmounted(() => store.disconnect())
 </script>
 
 <style scoped>
+.agent-question { padding:9px 11px;margin:9px 0;background:#eef4ff;border-radius:6px;color:#526d8e;font-size:12px;overflow-wrap:anywhere }
+.agent-question small { display:block;margin-top:5px;font-size:11px;color:#8295ac;font-variant-numeric:tabular-nums }
 .agent-entry{margin-bottom:14px}.agent-analyze{margin-top:9px}.agent-shortcuts{display:flex;gap:5px;margin:9px 0;flex-wrap:wrap}.agent-shortcuts :deep(.el-button+.el-button){margin-left:0}.agent-answer{padding:11px;background:#f5f8fc;border:1px solid #e1eaf4;border-radius:7px;font-size:12px;line-height:1.7;color:#526d8e}.agent-answer p{margin:0 0 8px}.agent-answer-text{white-space:pre-wrap;overflow-wrap:anywhere}.agent-answer-source{display:block;color:#6687b4;margin-bottom:8px}.agent-progress{font-size:11px;color:#6687b4;margin:10px 0}.agent-facts{display:flex;gap:10px;flex-wrap:wrap;font-size:10px;color:#8295ac}.agent-confirm{color:#af7b37;margin-top:9px!important}.agent-issues{padding-left:16px;margin:9px 0;color:#7b8ea6;font-size:11px}.agent-step{display:flex;justify-content:space-between;gap:10px;font-size:11px;margin:5px 0}.agent-evidence{border:0;margin-top:8px}.agent-evidence small{font-size:10px;color:#8b9caf}.manual-entry{margin-top:10px}.operations-heading>.el-tag{margin-left:auto}
 
 .source-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 15px;background:#f0f5fc;border:1px solid #e1eaf7;border-radius:8px;margin-bottom:15px;font-size:11px;color:#8294af}.source-bar b{font-weight:500;color:#50739f}.source-bar>span{display:flex;align-items:center;gap:9px;flex-wrap:wrap}

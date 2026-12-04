@@ -69,6 +69,13 @@ class BaseHeuristic(BaseSolver):
 
 # === 具体算法实现 (已增加优先级支持) ===
 
+class FCFSSolver(BaseHeuristic):
+    """Input-order dispatch with the same resource-aware decoder as other rules."""
+
+    def select_next_job(self, available_jobs, current_task_indices):
+        return available_jobs[0]
+
+
 class SPTSolver(BaseHeuristic):
     """
     最短加工时间优先 (Shortest Processing Time)

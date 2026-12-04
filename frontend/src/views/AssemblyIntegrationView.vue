@@ -33,10 +33,16 @@
           </div>
         </div>
       </template>
+      <div class="kitting-query">
+        <el-input v-model="queryText" clearable placeholder="查询部件、批次或来源" style="max-width:340px" @keyup.enter="queryParts" @clear="queryParts" />
+        <el-button type="primary" @click="queryParts">查询</el-button>
+        <span v-if="querySeconds!==null">{{queryCount}}条 · 查询耗时 {{querySeconds.toFixed(4)}} 秒</span>
+      </div>
       <template v-if="planKitting">
         <el-descriptions :column="3" border size="small" class="mb12"><el-descriptions-item label="订单计划">{{planKitting.plan_name}}</el-descriptions-item><el-descriptions-item label="本批组装">{{planKitting.units}}台</el-descriptions-item><el-descriptions-item label="状态">{{planKitting.status==='shortage'?'有供给缺口':planKitting.status==='scheduled'?'已排程（计划）':'需求已生成'}}</el-descriptions-item></el-descriptions>
-        <el-table :data="planKitting.parts" size="small" max-height="420" stripe>
-          <el-table-column prop="name" label="部件" min-width="140" />
+        <el-table :data="filteredPlanParts" size="small" max-height="420" stripe>
+          <el-table-column label="部件名称" min-width="140"><template #default="{row}">{{row.part_name || row.name}}</template></el-table-column>
+          <el-table-column prop="batch_name" label="批次" min-width="155" />
           <el-table-column label="来源" width="85"><template #default="{row}">{{row.kind==='make'?'自制':'外协'}}</template></el-table-column>
           <el-table-column prop="site" label="供给工厂/供应商" min-width="160" />
           <el-table-column label="需求"><template #default="{row}">{{row.quantity}}{{row.uom}}</template></el-table-column>
@@ -56,7 +62,7 @@
           <el-col :lg="12" :span="24">
             <div class="kitting-block">
               <div class="kitting-title self">自制件</div>
-              <el-table :data="selfMadeOverview" size="small" max-height="260" stripe>
+              <el-table :data="filteredSelfMade" size="small" max-height="260" stripe>
                 <el-table-column prop="job_name" label="生产工件" min-width="140" />
                 <el-table-column prop="mapped_part_name" label="组装物料" min-width="120" />
                 <el-table-column prop="workstation" label="目标工位" width="100" />
@@ -66,7 +72,7 @@
           <el-col :lg="12" :span="24">
             <div class="kitting-block">
               <div class="kitting-title purchased">外购/外协件</div>
-              <el-table :data="purchasedOverview" size="small" max-height="260" stripe>
+              <el-table :data="filteredPurchased" size="small" max-height="260" stripe>
                 <el-table-column prop="name" label="物料" min-width="100" />
                 <el-table-column prop="category" label="类型" width="72" />
                 <el-table-column prop="supplier" label="供应商" min-width="110" />
@@ -94,7 +100,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
+import { reportPerformance } from '../utils/performance'
 import { useRouter } from 'vue-router'
 import { api } from '../api/client'
 import SupplyChainPanorama from '../components/SupplyChainPanorama.vue'
@@ -107,6 +114,13 @@ const supplyChain = ref(null)
 const purchasedCatalog = ref({ parts: [] })
 const scheduleSummary = ref({})
 const assemblyOk = ref(false)
+const queryText=ref(''),appliedQuery=ref(''),querySeconds=ref(null)
+function matching(row){return !appliedQuery.value || [row.part_name,row.name,row.batch_name,row.site,row.job_name,row.mapped_part_name,row.supplier].filter(Boolean).join(' ').toLowerCase().includes(appliedQuery.value)}
+const filteredPlanParts=computed(()=>(planKitting.value?.parts||[]).filter(matching))
+const filteredSelfMade=computed(()=>selfMadeOverview.value.filter(matching))
+const filteredPurchased=computed(()=>purchasedOverview.value.filter(matching))
+const queryCount=computed(()=>planKitting.value?filteredPlanParts.value.length:filteredSelfMade.value.length+filteredPurchased.value.length)
+async function queryParts(){const started=performance.now();appliedQuery.value=queryText.value.trim().toLowerCase();await nextTick();await new Promise(resolve=>requestAnimationFrame(resolve));querySeconds.value=reportPerformance('kitting.query',started,{rows:planKitting.value?.parts?.length || selfMadeOverview.value.length+purchasedOverview.value.length,matched:queryCount.value})}
 
 const supplySummary = computed(() => supplyChain.value?.summary || null)
 
@@ -261,6 +275,8 @@ onMounted(refreshAll)
 </script>
 
 <style scoped>
+.kitting-query { display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px }
+.kitting-query span { font-size:12px;color:#606266 }
 .page {
   display: flex;
   flex-direction: column;

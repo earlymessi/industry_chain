@@ -34,13 +34,15 @@
           </div>
         </template>
       </el-alert>
-      <el-table v-show="activeTab === 'overview'" :data="sorted" stripe @row-click="onRowClick">
+      <el-table v-show="activeTab === 'overview'" :data="comparisonRows" stripe @row-click="onRowClick">
         <el-table-column type="index" label="#" width="60" />
         <el-table-column prop="name" label="策略" min-width="160" />
         <el-table-column prop="best_score" label="排程历时（分钟）" width="110" align="right" ><template #default="{ row }">{{ $minutes(row.best_score) }}</template></el-table-column>
-        <el-table-column label="综合评分" width="120" align="right">
+        <el-table-column label="综合目标↓" width="120" align="right">
           <template #default="{ row }">{{ fmt(row.score) }}</template>
         </el-table-column>
+        <el-table-column label="基准评分↑" width="115" align="right"><template #header><el-tooltip content="FCFS为100；按同一计划综合目标计算，越高越好；未测基线的历史不补分。"><span>基准评分↑</span></el-tooltip></template><template #default="{row}">{{row.benchmark_score==null?'未测基准':fmt(row.benchmark_score)}}</template></el-table-column>
+        <el-table-column label="目标改善" width="100" align="right"><template #default="{row}">{{row.improvement_pct==null?'—':`${fmt(row.improvement_pct)}%`}}</template></el-table-column>
         <el-table-column label="交期违约（加权分钟）" width="140" align="right">
           <template #default="{ row }">{{ $minutes(row?.metrics?.weighted_tardiness_total) }}</template>
         </el-table-column>
@@ -180,6 +182,7 @@ import { materialAlertStats } from '../utils/materialAlerts'
 import { useAssistantStore } from '../stores/useAssistantStore'
 import { SORT_METRICS, DEFAULT_REPORT_SORT_KEY } from '../utils/strategySort'
 import { productionPath } from '../utils/productionRoutes'
+import { reportPerformance } from '../utils/performance'
 
 const route = useRoute()
 const store = useResultsStore()
@@ -214,6 +217,11 @@ const sorted = computed(() => {
     const bv = pick(b) ?? Number.POSITIVE_INFINITY
     return Number(av) - Number(bv)
   })
+})
+const comparisonRows=computed(()=>{
+  const base=sorted.value.find(row=>row.benchmark)?.benchmark
+  if(!base || sorted.value.some(row=>row.id==='fcfs'))return sorted.value
+  return [...sorted.value,{...base,is_benchmark:true,benchmark_score:base.score>0?100:null,improvement_pct:base.score>0?0:null}]
 })
 const energyMetricMissing = computed(() => {
   if (!hasReportData.value) return false
@@ -280,6 +288,7 @@ function fmt(v, digits = 2) {
 }
 
 function onRowClick(row) {
+  if(row.is_benchmark)return
   selectedAlgoId.value = row.id
 }
 
@@ -609,13 +618,7 @@ watch(
 )
 
 watch(activeTab, async (tab) => {
-  await nextTick()
-  if (tab === 'gantt') {
-    ensureDefaultAlgo()
-    renderGantt()
-  } else if (tab === 'convergence') {
-    renderConvergence()
-  }
+  await renderMeasuredReport()
 })
 
 watch(selectedAlgoId, () => {
@@ -655,11 +658,21 @@ async function tryLoadScheduleFromBoundPlan() {
   return false
 }
 
+async function renderMeasuredReport(started=performance.now()) {
+  let status='ok'
+  try {
+    ensureDefaultAlgo()
+    await nextTick()
+    if(activeTab.value==='gantt')renderGantt()
+    if(activeTab.value==='convergence')renderConvergence()
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+  }catch(error){status='error';throw error}
+  finally{if(hasReportData.value)reportPerformance('analysis.render',started,{status,tab:activeTab.value,rows:store.resultsArray.reduce((sum,row)=>sum+(row.gantt_data?.length||0),0)})}
+}
 onMounted(async () => {
+  const started=performance.now()
   await hydrateReportsOnEnter()
-  ensureDefaultAlgo()
-  await nextTick()
-  if (activeTab.value === 'gantt') renderGantt()
+  await renderMeasuredReport(started)
 })
 
 watch(

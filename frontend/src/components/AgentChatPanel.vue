@@ -52,7 +52,7 @@
         <el-option label="对比" value="whatif" />
         <el-option label="计划管理" value="plans" />
       </el-select>
-      <el-button size="small" @click="newSession">新会话</el-button>
+      <el-button size="small" :disabled="loading" @click="newSession">新会话</el-button>
     </div>
     <el-collapse v-else class="mini-opts">
       <el-collapse-item title="高级选项" name="adv">
@@ -62,7 +62,7 @@
           <el-option label="齐套" value="kitting" />
           <el-option label="计划管理" value="plans" />
         </el-select>
-        <el-button size="small" block @click="newSession">新会话</el-button>
+        <el-button size="small" block :disabled="loading" @click="newSession">新会话</el-button>
       </el-collapse-item>
     </el-collapse>
 
@@ -105,7 +105,12 @@
               {{ m.pending_confirm?.preview?.has_existing_schedule ? '确认覆盖落库' : '确认落库' }}
             </el-button>
           </template>
-          <div v-else-if="m.role === 'user'" class="text">{{ m.text }}</div>
+          <template v-else-if="m.role === 'user'">
+            <div class="text">{{ m.text }}</div>
+            <div v-if="chatTimingLabel(m.durationSec,m.pending,m.failed)" class="question-timing" role="status" title="从发送问题到本次处理结束，包含检索、工具调用与回答生成">
+              {{ chatTimingLabel(m.durationSec,m.pending,m.failed) }}
+            </div>
+          </template>
           <div v-else-if="m.role === 'system'" class="text system">{{ m.text }}</div>
         </div>
       </div>
@@ -139,6 +144,8 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElTag } from 'element-plus'
 import { Loading } from '@element-plus/icons-vue'
 import { api, streamOrchestrator } from '../api/client'
+import { reportPerformance } from '../utils/performance'
+import { chatTimingLabel } from '../utils/chatTiming'
 import { useWorkContextStore } from '../stores/useWorkContextStore'
 import { usePlanBinding } from '../composables/usePlanBinding'
 import { useResultsStore } from '../stores/useResultsStore'
@@ -442,10 +449,13 @@ async function send() {
   const text = inputText.value?.trim()
   if (!text || loading.value) return
   if (!warnIfNoJobsForSchedule(text)) return
-  messages.value.push({ role: 'user', text })
+  messages.value.push({ role: 'user', text, pending:true, durationSec:null, failed:false })
+  const questionMessage=messages.value[messages.value.length-1]
   inputText.value = ''
 
   loading.value = true
+  const responseStarted=performance.now()
+  let responseStatus='ok'
   const thinkingIdx = messages.value.length
   messages.value.push({ role: 'thinking', trace: [], statusText: '思考中…' })
   await scrollBottom()
@@ -458,6 +468,7 @@ async function send() {
       scrollBottom()
     })
     if (!data) throw new Error('未收到执行结果')
+    if(data.status==='failed' || data.error)responseStatus='error'
     await applyOrchestratorSideEffects(data)
     await fetchPlans()
     if (data.session_id) sessionId.value = data.session_id
@@ -487,6 +498,7 @@ async function send() {
       ElMessage.info('请按助手提示补充信息后继续发送')
     }
   } catch (e) {
+    responseStatus='error'
     messages.value.splice(thinkingIdx, 1)
     const detail = e?.response?.data?.detail
     const errText = typeof detail === 'string' ? friendlyError(detail) : e?.message || String(e)
@@ -495,6 +507,9 @@ async function send() {
   } finally {
     loading.value = false
     await scrollBottom()
+    questionMessage.durationSec=reportPerformance('assistant.qa',responseStarted,{status:responseStatus})
+    questionMessage.pending=false
+    questionMessage.failed=responseStatus==='error'
   }
 }
 
@@ -589,6 +604,7 @@ defineExpose({ send, newSession })
 .msg.assistant, .msg.system, .msg.thinking { justify-content: flex-start; }
 .bubble { max-width: 96%; padding: 8px 12px; border-radius: 8px; font-size: 13px; line-height: 1.5; }
 .msg.user .bubble { background: #409eff; color: #fff; }
+.question-timing { margin-top:5px;font-size:11px;opacity:.8;text-align:right;font-variant-numeric:tabular-nums }
 .msg.assistant .bubble { background: #fff; border: 1px solid #e4e7ed; }
 .bubble-trace { background: #fafafa; border: 1px dashed #c0c4cc; max-width: 100%; width: 100%; }
 .thinking-title { display: flex; align-items: center; gap: 6px; font-weight: 600; margin-bottom: 6px; }

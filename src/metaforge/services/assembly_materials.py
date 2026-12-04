@@ -31,6 +31,9 @@ def composition(f,program):
                 arrival=datetime.fromtimestamp(ready+duration,timezone.utc) if kind=='buy' or item['_id'] in produced else None
                 available=float(dec(offer.get('quantity',item['quantity'])))
                 rows.append(dict(id=item['_id'],chain_id=item['chain_id'],product=mats[batch['product_id']]['name'],
+                    part_name=mat['name'],batch_id=batch['_id'],
+                    batch_name=f"第{program['chain_ids'].index(item['chain_id'])+1}批"+
+                        (f" / 生产批{item['lot_index']}/{item['lot_count']}" if item.get('lot_index') else ''),
                     code=mat['code'],name=item['name'] if kind=='make' else mat['name'],kind=kind,per_unit=float(dec(bom['per_unit'])),quantity=float(dec(item['quantity'])),
                     uom=item['uom'],discrete=mat['discrete'],site_id=item['site_id'],site=sites[item['site_id']]['name'],available_quantity=available,
                     arrival_at=arrival.isoformat() if arrival else None,shortage=max(0,float(dec(item['quantity']))-available),

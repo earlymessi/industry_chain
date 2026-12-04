@@ -145,4 +145,10 @@ class OperationsAgent:
 
 
 def assist(state,message,now,use_llm=True):
-    return OperationsAgent().run(state,message,now,use_llm)
+    from metaforge.services.performance import measure
+    with measure('assistant.qa',metadata={'rows':len(state.get('tasks',{}))}) as observation:
+        result=OperationsAgent().run(state,message,now,use_llm)
+        observation['metadata']['model']=result.get('llm_model')
+        if result.get('status')=='failed' or result.get('llm_status')=='failed':observation['status']='error'
+    result['performance']={'duration_sec':round(observation['duration_sec'],6)}
+    return result

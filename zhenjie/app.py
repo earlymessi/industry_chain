@@ -349,11 +349,12 @@ def _load_existing_results(root=None) -> Optional[Dict[str, Any]]:
     alns_summary = read(engine.CFG["ALNS_IMPROV_SUMMARY_CSV"])
     from zhenjie.pareto_report import legacy_report
     from zhenjie.result_versions import status as version_status
+    source_config=version_status(root or BASE_DIR).get('effective_config',{})
     report_path = Path(root or BASE_DIR) / engine.CFG['REP_PARETO_JSON']
     try:
         pareto_report = json.loads(report_path.read_text(encoding='utf-8'))
     except (OSError, ValueError):
-        pareto_report = legacy_report(runs, version_status(root or BASE_DIR).get('effective_config'))
+        pareto_report = legacy_report(runs, source_config)
     n_runs = 0
     if runs:
         n_runs = int(max(int(r.get("run_id", 0)) for r in runs) + 1)
@@ -365,6 +366,7 @@ def _load_existing_results(root=None) -> Optional[Dict[str, Any]]:
         "alns_improvement": alns,
         "alns_improvement_summary": alns_summary,
         "pareto_report": pareto_report,
+        "calendar_multi_trip":bool(source_config.get('CALENDAR_MULTI_TRIP',(pareto_report or {}).get('model')=='calendar_multi_trip')),
         "outputs": {
             "run_results": engine.CFG["RUN_RESULTS_CSV"],
             "run_summary": engine.CFG["RUN_SUMMARY_CSV"],
@@ -482,6 +484,7 @@ def _run_worker(n_runs: int, overrides: Dict[str, Any], use_mongo: bool):
             should_stop=_stop_event.is_set,
             day_frames=day_frames,
         )
+        _push_log(f"实验计算耗时 {result.get('performance',{}).get('duration_sec',0):.3f} 秒（含结果生成）")
         if not _stop_event.is_set():
             if flow_at_start and flow_at_start.get('status')=='ready':
                 chosen=next((row for row in result['runs'] if row['scheme']=='Stage2_Balanced' and int(row['run_id'])==int(result['best_stage2_run_id'])),None)
@@ -514,7 +517,7 @@ def _run_worker(n_runs: int, overrides: Dict[str, Any], use_mongo: bool):
                 _push_log(
                     f"<span style='color:#67c23a'>全部完成</span> | "
                     f"代表性运行=#{result['rep_run_id']} | "
-                    f"最优Stage2运行=#{result['best_stage2_run_id']}",
+                    f"折中方案最优运行=#{result['best_stage2_run_id']}",
                     "success",
                 )
             _job["finished_at"] = datetime.now().isoformat(timespec="seconds")
@@ -935,6 +938,10 @@ def api_results():
 
 def _serve_artifact(directory, name):
     # Historical snapshots stay immutable; repair legacy map bootstrap only in the response.
+    if request.method!='HEAD' and name in {'representative_pareto_front.png','representative_vehicle_worktime_hist.png'}:
+        from zhenjie.localized_charts import chart_for_snapshot
+        chart=chart_for_snapshot(directory,name)
+        if chart:return Response(chart,mimetype='image/png')
     if name.lower().endswith('.html'):
         path = Path(directory) / name
         if path.is_file():

@@ -129,6 +129,21 @@ global_vars = {
 
 # 主算法
 def KDCEA(args):
+    from metaforge.services.performance import measure
+    with measure('order.solve', metadata={'solver':'KDCEA', 'seed':args.seed,
+            'iterations':args.max_iteration, 'population':args.population_num,
+            'max_seconds':getattr(args,'max_seconds',None),
+            'orders':getattr(args,'performance_orders',None),
+            'units':getattr(args,'performance_units',None)}) as observation:
+        metrics = _kdcea(args)
+        observation['metadata'].update(stop_reason=metrics.get('stop_reason'),
+            iterations=metrics.get('completed_iterations'),
+            fitness_evaluations=metrics.get('fitness_evaluations'))
+    metrics['performance']={'duration_sec':round(observation['duration_sec'],6)}
+    return metrics
+
+
+def _kdcea(args):
     os.makedirs(args.outdir, exist_ok=True)
     set_seed(args.seed)
 

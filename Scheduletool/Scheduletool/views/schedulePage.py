@@ -1324,6 +1324,8 @@ def batch_process_orders():
                 args.max_iteration = solver_parameters['max_iteration']
                 args.population_num = solver_parameters['population_num']
                 args.max_seconds = solver_parameters['max_seconds']
+                args.performance_orders = len(batch_ids)
+                args.performance_units = sum(int(item['quantity']) for order in frozen_inputs['orders'] for item in order['items'])
                 def progress(iteration, total):
                     with _kdcea_lock:
                         if _kdcea_state.get('generation') == generation:
@@ -1401,6 +1403,8 @@ def batch_process_orders():
                     _kdcea_state['message'] = '总体计划与BOM需求已保存，请到各子系统关联并排程' if _flow_enabled() else '求解完成'
                     if run_metrics and run_metrics.get('stop_reason') == 'time_limit':
                         _kdcea_state['message'] += '（已达求解限时，保留当前最佳方案）'
+                    if run_metrics:
+                        _kdcea_state['message'] += f" · 算法耗时{run_metrics.get('performance',{}).get('duration_sec',run_metrics.get('elapsed_seconds',0)):.3f}秒"
                     if _kdcea_state.get('generation') == generation:
                         _kdcea_state['thread'] = None
             except InterruptedError:
