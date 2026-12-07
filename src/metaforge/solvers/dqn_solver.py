@@ -6,6 +6,7 @@ import torch.nn as nn
 import torch.optim as optim
 from collections import deque
 from metaforge.core.base_solver import BaseSolver
+from metaforge.solvers.torch_runtime import scheduling_device
 
 
 # ==========================================
@@ -55,7 +56,7 @@ class SimpleQNet(nn.Module):
 # 2. DQN 基类 (包含通用的状态、动作逻辑)
 # ==========================================
 class BaseDQNSolver(BaseSolver):
-    def __init__(self, problem, episodes, epsilon, gamma, lr):
+    def __init__(self, problem, episodes, epsilon, gamma, lr, device=None):
         super().__init__(problem)
         self.episodes = episodes
         self.epsilon = epsilon
@@ -70,7 +71,7 @@ class BaseDQNSolver(BaseSolver):
         self.input_size = self.num_jobs * 3 + self.num_machines
         self.output_size = self.num_jobs
 
-        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        self.device = scheduling_device(device)
 
         # 两个算法共用相同的网络结构
         self.qnet = SimpleQNet(self.input_size, self.output_size).to(self.device)
@@ -116,8 +117,8 @@ class BaseDQNSolver(BaseSolver):
 #    区别：没有 Buffer，来一个数据练一次，不稳定
 # ==========================================
 class DQNAgentSolver(BaseDQNSolver):
-    def __init__(self, problem, episodes=300, epsilon=0.4, gamma=0.9, lr=0.001):
-        super().__init__(problem, episodes, epsilon, gamma, lr)
+    def __init__(self, problem, episodes=300, epsilon=0.4, gamma=0.9, lr=0.001, device=None):
+        super().__init__(problem, episodes, epsilon, gamma, lr, device=device)
 
     def run(self, track_history=True, **kwargs):
         start_time = time.time()
@@ -206,8 +207,8 @@ class DQNAgentSolver(BaseDQNSolver):
 #    区别：有 Buffer，批量训练，更稳定
 # ==========================================
 class DQNAgentSolverReplay(BaseDQNSolver):
-    def __init__(self, problem, episodes=500, epsilon=0.5, gamma=0.99, lr=0.0005):
-        super().__init__(problem, episodes, epsilon, gamma, lr)
+    def __init__(self, problem, episodes=500, epsilon=0.5, gamma=0.99, lr=0.0005, device=None):
+        super().__init__(problem, episodes, epsilon, gamma, lr, device=device)
         # Replay 特有的组件
         self.buffer = deque(maxlen=2000)
         self.batch_size = 32

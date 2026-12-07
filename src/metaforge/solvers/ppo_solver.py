@@ -105,12 +105,13 @@ class ActorCritic(nn.Module):
 # 3. PPO Solver
 # ==========================================
 class PPOSolver(BaseSolver):
-    def __init__(self, problem, episodes=500, gamma=0.99, lr=0.0005, **kwargs):
+    def __init__(self, problem, episodes=500, gamma=0.99, lr=0.0005, device=None, **kwargs):
         super().__init__(problem)
         self.episodes = episodes
         self.gamma = gamma
         self.lr = lr
-        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        from metaforge.solvers.torch_runtime import scheduling_device
+        self.device = scheduling_device(device)
 
         self.num_jobs = len(problem.jobs)
         self.num_machines = problem.num_machines
@@ -172,21 +173,19 @@ class PPOSolver(BaseSolver):
 
     def learn(self):
         if len(self.memory.states_j) == 0: return
+        # Rollout data and targets are constant during the three gradient passes.
+        sja, sma, aa, opa, va, ra, da, ma, batches = self.memory.generate_batches()
+        adv = np.zeros(len(ra), dtype=np.float32)
+        for t in range(len(ra) - 1):
+            adv[t] = ra[t] - va[t] + (0 if da[t] else self.gamma * va[t + 1])
+        adv_t = torch.as_tensor(adv, device=self.device)
+        sja_t = torch.as_tensor(sja, dtype=torch.float32, device=self.device)
+        sma_t = torch.as_tensor(sma, dtype=torch.float32, device=self.device)
+        aa_t = torch.as_tensor(aa, device=self.device)
+        ma_t = torch.as_tensor(ma, device=self.device)
+        opa_t = torch.as_tensor(opa, device=self.device)
+        value_targets = torch.as_tensor(va, device=self.device)
         for _ in range(3):
-            sja, sma, aa, opa, va, ra, da, ma, batches = self.memory.generate_batches()
-            vals = va;
-            adv = np.zeros(len(ra), dtype=np.float32)
-            for t in range(len(ra) - 1):
-                delta = ra[t] - vals[t] + (0 if da[t] else self.gamma * vals[t + 1])
-                adv[t] = delta
-
-            adv_t = torch.tensor(adv).to(self.device)
-            sja_t = torch.tensor(sja, dtype=torch.float32).to(self.device)
-            sma_t = torch.tensor(sma, dtype=torch.float32).to(self.device)
-            aa_t = torch.tensor(aa).to(self.device)
-            ma_t = torch.tensor(ma).to(self.device)
-            opa_t = torch.tensor(opa).to(self.device)
-
             logits, new_vals = self.policy(sja_t, sma_t)
             logits = logits.masked_fill(~ma_t, float('-inf'))
             dist = Categorical(logits=logits)
@@ -198,7 +197,7 @@ class PPOSolver(BaseSolver):
             surr2 = torch.clamp(ratio, 0.8, 1.2) * adv_t
 
             loss = -torch.min(surr1, surr2).mean() + 0.5 * (
-                        new_vals.squeeze() - torch.tensor(vals).to(self.device)).pow(2).mean()
+                        new_vals.squeeze() - value_targets).pow(2).mean()
 
             self.optimizer.zero_grad()
             loss.backward()

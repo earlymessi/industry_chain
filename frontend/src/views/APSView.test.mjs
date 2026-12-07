@@ -13,7 +13,7 @@ test('APS renders both modes and loads editable saved operations after template 
     const { default: APS } = await server.ssrLoadModule('/src/views/APSView.vue')
     const { default: TimeInput } = await server.ssrLoadModule('/src/components/BusinessTimeInput.vue')
     const { default: DateInput } = await server.ssrLoadModule('/src/components/BusinessDateInput.vue')
-    for (const mode of ['file', 'custom', 'advanced']) {
+    for (const mode of ['file', 'custom', 'advanced', 'running']) {
       let state
       const app = createSSRApp({ ...APS, setup(props, ctx) {
         state = APS.setup(props, ctx)
@@ -27,6 +27,10 @@ test('APS renders both modes and loads editable saved operations after template 
             bom: [{ material_id: 'MAT_STEEL', quantity_per_unit: 1, consume_mode: 'job_start' }],
           }],
         })
+        if (mode === 'running') {
+          state.store.computing = true
+          state.runProgress.value = '正在计算：DQN 经验回放 · 已完成 12/15'
+        }
         return state
       } })
       const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: APS }] })
@@ -41,6 +45,7 @@ test('APS renders both modes and loads editable saved operations after template 
       assert.match(html, /工单池/)
       assert.match(html, /策略与运行/)
       assert.match(html, /开始排程计算/)
+      if (mode === 'running') assert.match(html, /正在计算：DQN 经验回放 · 已完成 12\/15/)
       assert.equal(warnings.filter(message => /not defined|render function|Failed to resolve component/i.test(message)).length, 0, warnings.join('\n'))
       if (mode !== 'file') {
         assert.match(html, /物料清单 BOM/)

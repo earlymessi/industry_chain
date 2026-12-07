@@ -522,7 +522,7 @@
                     </div>
                     <template v-else>
                         <div class="row g-3 mb-3">
-                            <div class="col-md-3">
+                            <div class="col-md-6">
                                 <div class="mes-panel h-100 stat-card">
                                     <div class="panel-body py-3">
                                         <small class="text-muted fw-bold">实验次数</small>
@@ -530,23 +530,7 @@
                                     </div>
                                 </div>
                             </div>
-                            <div class="col-md-3">
-                                <div class="mes-panel h-100 stat-card green">
-                                    <div class="panel-body py-3">
-                                        <small class="text-muted fw-bold">折中算法最优运行</small>
-                                        <h3 class="mt-2 mb-0 fw-bold text-mono">#{{ resultData.best_stage2_run_id ?? '-' }}</h3>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-md-3">
-                                <div class="mes-panel h-100 stat-card orange">
-                                    <div class="panel-body py-3">
-                                        <small class="text-muted fw-bold">代表性运行</small>
-                                        <h3 class="mt-2 mb-0 fw-bold text-mono">#{{ resultData.rep_run_id ?? '-' }}</h3>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="col-md-3">
+                            <div class="col-md-6">
                                 <div class="mes-panel h-100 stat-card red">
                                     <div class="panel-body py-3">
                                         <small class="text-muted fw-bold">折中算法平均成本</small>

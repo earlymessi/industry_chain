@@ -251,6 +251,8 @@ def _call_masa_qmix(method: str, path: str, **kwargs):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     print("[Lifespan] 系统启动序列开始...")
+    from metaforge.solvers.torch_runtime import configure_torch_runtime
+    print(f"[Lifespan] Torch CPU threads={configure_torch_runtime()}（进程级配置）")
     app.state.data_foundation.open()
     from metaforge.data_foundation.runtime import configure as configure_foundation
     configure_foundation(app.state.data_foundation)
@@ -1573,6 +1575,7 @@ def _run_comparison_blocking(
     req: CompareRequest,
     resource_config: Optional[Dict[str, Any]],
     material_catalog: Optional[List[Dict[str, Any]]] = None,
+    on_progress=None,
 ) -> Dict[str, Any]:
     if req.time_origin_at is not None:
         resource_config={**(resource_config or {}),'price_origin_at':req.time_origin_at.isoformat()}
@@ -1616,6 +1619,7 @@ def _run_comparison_blocking(
         random_seed=req.random_seed,
         solver_params=req.solver_params,
         include_benchmark=True,
+        on_progress=on_progress,
     )
 
     name_map = job_name_map if req.custom_data else {}
@@ -1666,7 +1670,8 @@ def _run_async_comparison_worker(
     started = time.time()
     try:
         _schedule_task_update(task_id, {"status": "running", "started_at": datetime.now().isoformat()})
-        result = _run_comparison_blocking(req, resource_config, material_catalog)
+        result = _run_comparison_blocking(req, resource_config, material_catalog,
+            on_progress=lambda progress:_schedule_task_update(task_id,progress))
         elapsed = round(time.time() - started, 4)
         if result.get("error"):
             _schedule_task_update(
@@ -1757,6 +1762,9 @@ async def get_run_status(task_id: str):
         "status": task.get("status", "unknown"),
         "runtime_sec": task.get("runtime_sec"),
         "error": task.get("error"),
+        "completed_solvers":task.get('completed_solvers',0),
+        "total_solvers":task.get('total_solvers',len(task.get('solvers',[]))),
+        "current_solver":task.get('current_solver'),
     }
 
 

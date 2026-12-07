@@ -1,0 +1,237 @@
+{
+  "date": "2026-12-07",
+  "plan_id": "6b1615374a014a1b1abaaa4f",
+  "plan_name": "订单计划 20261207 100046 · 订单MF2611290004 · 部件生产",
+  "jobs": 8,
+  "operations": 52,
+  "solver_count": 15,
+  "elapsed_seconds": 89.468,
+  "backend_seconds": 88.8377,
+  "training_budgets_unchanged": true,
+  "results": {
+    "fcfs": {
+      "name": "先到先服务（性能基准）",
+      "seconds": 0.000699,
+      "score": 29.481096156031906,
+      "execution": {},
+      "operations": 52,
+      "constraints_passed": true
+    },
+    "spt": {
+      "name": "最短加工时间优先",
+      "seconds": 0.000751,
+      "score": 29.4810961560319,
+      "execution": {},
+      "operations": 52,
+      "constraints_passed": true
+    },
+    "lpt": {
+      "name": "最长加工时间优先",
+      "seconds": 0.001006,
+      "score": 29.813304867652654,
+      "execution": {},
+      "operations": 52,
+      "constraints_passed": true
+    },
+    "mwkr": {
+      "name": "剩余工作量最大优先",
+      "seconds": 0.000929,
+      "score": 27.004558387226023,
+      "execution": {},
+      "operations": 52,
+      "constraints_passed": true
+    },
+    "mopnr": {
+      "name": "剩余工序数最多优先",
+      "seconds": 0.000799,
+      "score": 27.004558387226023,
+      "execution": {},
+      "operations": 52,
+      "constraints_passed": true
+    },
+    "edd": {
+      "name": "最早交期优先",
+      "seconds": 0.00074,
+      "score": 29.481096156031906,
+      "execution": {},
+      "operations": 52,
+      "constraints_passed": true
+    },
+    "ts": {
+      "name": "禁忌搜索",
+      "seconds": 1.539766,
+      "score": 25.314154771405065,
+      "execution": {},
+      "operations": 52,
+      "constraints_passed": true
+    },
+    "ga": {
+      "name": "遗传算法",
+      "seconds": 1.605994,
+      "score": 25.37694893807174,
+      "execution": {},
+      "operations": 52,
+      "constraints_passed": true
+    },
+    "sa": {
+      "name": "模拟退火",
+      "seconds": 0.241278,
+      "score": 25.434437771405072,
+      "execution": {},
+      "operations": 52,
+      "constraints_passed": true
+    },
+    "aco": {
+      "name": "蚁群算法",
+      "seconds": 0.456828,
+      "score": 25.595420104738405,
+      "execution": {},
+      "operations": 52,
+      "constraints_passed": true
+    },
+    "q": {
+      "name": "Q 学习",
+      "seconds": 0.155052,
+      "score": 26.290060585528554,
+      "execution": {},
+      "operations": 52,
+      "constraints_passed": true
+    },
+    "dqn-naive": {
+      "name": "DQN 朴素版",
+      "seconds": 17.452466,
+      "score": 27.306312010551824,
+      "execution": {
+        "device": "cpu",
+        "cpu_threads": 1,
+        "episodes": 300
+      },
+      "operations": 52,
+      "constraints_passed": true
+    },
+    "dqn-replay": {
+      "name": "DQN 经验回放",
+      "seconds": 33.020432,
+      "score": 26.126391796607134,
+      "execution": {
+        "device": "cpu",
+        "cpu_threads": 1,
+        "episodes": 500
+      },
+      "operations": 52,
+      "constraints_passed": true
+    },
+    "neuroevo": {
+      "name": "神经进化",
+      "seconds": 6.945558,
+      "score": 29.481096156031906,
+      "execution": {
+        "device": "cpu",
+        "cpu_threads": 1,
+        "generations": 50,
+        "pop_size": 30
+      },
+      "operations": 52,
+      "constraints_passed": true
+    },
+    "ppo": {
+      "name": "近端策略优化",
+      "seconds": 27.080756,
+      "score": 25.388123604738407,
+      "execution": {
+        "device": "cpu",
+        "cpu_threads": 1,
+        "episodes": 500,
+        "training_episodes": 350
+      },
+      "operations": 52,
+      "constraints_passed": true
+    }
+  },
+  "progress": [
+    {
+      "task_id": "c9687b04-49cc-435b-b569-699ed889d353",
+      "status": "running",
+      "runtime_sec": null,
+      "error": null,
+      "completed_solvers": 6,
+      "total_solvers": 15,
+      "current_solver": "禁忌搜索"
+    },
+    {
+      "task_id": "c9687b04-49cc-435b-b569-699ed889d353",
+      "status": "running",
+      "runtime_sec": null,
+      "error": null,
+      "completed_solvers": 7,
+      "total_solvers": 15,
+      "current_solver": "遗传算法"
+    },
+    {
+      "task_id": "c9687b04-49cc-435b-b569-699ed889d353",
+      "status": "running",
+      "runtime_sec": null,
+      "error": null,
+      "completed_solvers": 8,
+      "total_solvers": 15,
+      "current_solver": "模拟退火"
+    },
+    {
+      "task_id": "c9687b04-49cc-435b-b569-699ed889d353",
+      "status": "running",
+      "runtime_sec": null,
+      "error": null,
+      "completed_solvers": 10,
+      "total_solvers": 15,
+      "current_solver": "Q 学习"
+    },
+    {
+      "task_id": "c9687b04-49cc-435b-b569-699ed889d353",
+      "status": "running",
+      "runtime_sec": null,
+      "error": null,
+      "completed_solvers": 11,
+      "total_solvers": 15,
+      "current_solver": "DQN 朴素版"
+    },
+    {
+      "task_id": "c9687b04-49cc-435b-b569-699ed889d353",
+      "status": "running",
+      "runtime_sec": null,
+      "error": null,
+      "completed_solvers": 12,
+      "total_solvers": 15,
+      "current_solver": "DQN 经验回放"
+    },
+    {
+      "task_id": "c9687b04-49cc-435b-b569-699ed889d353",
+      "status": "running",
+      "runtime_sec": null,
+      "error": null,
+      "completed_solvers": 13,
+      "total_solvers": 15,
+      "current_solver": "神经进化"
+    },
+    {
+      "task_id": "c9687b04-49cc-435b-b569-699ed889d353",
+      "status": "running",
+      "runtime_sec": null,
+      "error": null,
+      "completed_solvers": 14,
+      "total_solvers": 15,
+      "current_solver": "近端策略优化"
+    },
+    {
+      "task_id": "c9687b04-49cc-435b-b569-699ed889d353",
+      "status": "completed",
+      "runtime_sec": 88.8377,
+      "error": null,
+      "completed_solvers": 15,
+      "total_solvers": 15,
+      "current_solver": null
+    }
+  ],
+  "original_plan_unchanged": true,
+  "upstream_program_unchanged": true,
+  "task_id": "c9687b04-49cc-435b-b569-699ed889d353"
+}

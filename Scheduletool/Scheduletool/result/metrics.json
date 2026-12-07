@@ -1,20 +1,20 @@
 {
   "instance": "D:\\Users\\Administrator\\Desktop\\软著\\metaforge\\Scheduletool\\Scheduletool\\result\\excel",
-  "run_id": 1796284242,
+  "run_id": 1796608700,
   "seed": 42,
-  "final_ep_size": 9,
-  "unique_objective_count": 9,
+  "final_ep_size": 13,
+  "unique_objective_count": 13,
   "objective_scores_verified": true,
   "stop_reason": "time_limit",
-  "completed_iterations": 97,
-  "elapsed_seconds": 120.61000000004424,
-  "fitness_evaluations": 36,
+  "completed_iterations": 47,
+  "elapsed_seconds": 120.64099999994505,
+  "fitness_evaluations": 1294,
   "obj1_mean": [
-    24209.14085,
-    1044.9834000000014
+    51266.144065,
+    854.8110400000015
   ],
   "obj2_mean": [
-    23913.261395000005,
-    11667.697620000008
+    50950.718069999995,
+    7651.203540000004
   ]
 }

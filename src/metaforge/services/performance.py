@@ -23,7 +23,8 @@ _FIELDS = {'solver', 'jobs', 'operations', 'orders', 'units', 'rows', 'matched',
            'score', 'benchmark_score', 'improvement_pct', 'baseline_objective', 'makespan',
            'seed', 'iterations', 'population', 'stop_reason', 'runs', 'documents',
            'event_type', 'method', 'http_status', 'tab', 'parameter_profile', 'model',
-           'max_seconds', 'fitness_evaluations', 'samples', 'phase'}
+           'max_seconds', 'fitness_evaluations', 'samples', 'phase',
+           'device', 'cpu_threads', 'training_episodes'}
 _lock = threading.Lock()
 
 

@@ -26,6 +26,7 @@ import { api } from '../api/client'
 const visible=ref(false),loading=ref(false),items=ref([]),actions=ref({}),action=ref(''),error=ref('')
 const scopes={compute:'后台计算',http:'接口全响应',browser:'页面端到端'}
 const names={solver:'算法',jobs:'工单',operations:'工序',orders:'订单',units:'台数',rows:'总数',matched:'命中',score:'综合目标',benchmark_score:'基准评分',improvement_pct:'改善%',baseline_objective:'基线目标',makespan:'完工跨度',seed:'种子',iterations:'迭代',population:'种群',stop_reason:'停止原因',runs:'实验次数',documents:'文档数',event_type:'事件',tab:'报表',parameter_profile:'参数组',model:'模型',max_seconds:'限时秒',fitness_evaluations:'评价次数',phase:'阶段'}
+Object.assign(names,{device:'计算设备',cpu_threads:'CPU线程',training_episodes:'实际训练轮数'})
 function details(row){return Object.entries(row.metadata||{}).map(([k,v])=>`${names[k]||k}=${typeof v==='number'?Number(v.toFixed(4)):v}`).join('；')}
 async function load(){loading.value=true;error.value='';try{const {data}=await api.get('/api/performance/recent',{params:{limit:300,action:action.value||undefined}});items.value=data.items;actions.value=data.actions}catch{error.value='性能日志读取失败，请重试'}finally{loading.value=false}}
 function open(){visible.value=true;void load()}

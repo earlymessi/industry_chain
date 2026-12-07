@@ -45,6 +45,9 @@ def run_single_solver(
 
     solver_id = resolve_solver_id(solver_name)
     spec = get_solver_spec(solver_id)
+    if random_seed is not None and spec.family=='rl':
+        import torch
+        torch.manual_seed(int(random_seed))
     display_name = spec.name_zh or spec.name_en
 
     problem_copy = copy.deepcopy(problem)
@@ -76,8 +79,14 @@ def run_single_solver(
             benchmark_score=result.meta.get('benchmark_score'), improvement_pct=result.meta.get('improvement_pct'),
             baseline_objective=(benchmark or {}).get('score'))
         params={**spec.default_params, **(solver_params or {})}
+        execution=(output or {}).get('execution',{}) if isinstance(output,dict) else {}
+        observation['metadata'].update(device=execution.get('device'),cpu_threads=execution.get('cpu_threads'),
+                                       training_episodes=execution.get('training_episodes'))
         observation['metadata'].update(iterations=params.get('max_iterations',params.get('iterations',params.get('generations',params.get('episodes')))),
                                        population=params.get('population_size',params.get('num_ants',params.get('pop_size'))))
+        if observation['metadata']['iterations'] is None:
+            observation['metadata']['iterations']=execution.get('generations',execution.get('episodes'))
+        if observation['metadata']['population'] is None:observation['metadata']['population']=execution.get('pop_size')
     result.meta['solver_runtime_sec']=result.runtime_sec
     result.runtime_sec=round(observation['duration_sec'],6)
     return result
@@ -94,6 +103,7 @@ def compare_solvers(
     random_seed=None,
     solver_params=None,
     include_benchmark=False,
+    on_progress=None,
 ):
     """
     运行多个算法，返回 JSON 友好的字典（键为 solver_id）。
@@ -123,11 +133,19 @@ def compare_solvers(
             # The baseline is observational; a failure must not suppress the requested solvers.
             benchmark = None
 
-    for name in solver_names:
+    solver_names=list(solver_names)
+    def progress(completed,current=None):
+        if on_progress:
+            # Progress is observational; a disconnected consumer cannot abort solving.
+            try:on_progress({'completed_solvers':completed,'total_solvers':len(solver_names),
+                             'current_solver':current})
+            except Exception:pass
+    for index,name in enumerate(solver_names):
         solver_id = resolve_solver_id(name)
         spec = get_solver_spec(solver_id)
         display_name = spec.name_zh or spec.name_en
         print(f"Server: Running {display_name} ({solver_id})...")
+        progress(index,display_name)
 
         per_solver_params = params_by_solver.get(solver_id) or params_by_solver.get(name)
 
@@ -165,5 +183,6 @@ def compare_solvers(
                 "family": spec.family,
                 "error": str(e),
             }
+        progress(index+1)
 
     return results

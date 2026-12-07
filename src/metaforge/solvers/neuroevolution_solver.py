@@ -6,6 +6,7 @@ import time
 import copy
 from copy import deepcopy
 from metaforge.core.base_solver import BaseSolver
+from metaforge.solvers.torch_runtime import scheduling_device
 
 
 # ==========================================
@@ -130,7 +131,7 @@ def evaluate_network_weighted(problem, net, device, priority_vector):
 # 算法 3: Neuroevolution Solver (Hybrid)
 # ==========================================
 class NeuroevolutionSolver(BaseSolver):
-    def __init__(self, problem, pop_size=30, generations=50, mutation_rate=0.1, elite_size=2, hidden_sizes=[64, 32]):
+    def __init__(self, problem, pop_size=30, generations=50, mutation_rate=0.1, elite_size=2, hidden_sizes=[64, 32], device=None):
         super().__init__(problem)
         for label, value in (("pop_size", pop_size), ("generations", generations), ("elite_size", elite_size)):
             if not isinstance(value, int) or isinstance(value, bool) or value < 1:
@@ -140,7 +141,7 @@ class NeuroevolutionSolver(BaseSolver):
         self.mutation_rate = mutation_rate
         self.elite_size = elite_size
         self.hidden_sizes = hidden_sizes
-        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        self.device = scheduling_device(device)
 
         # 输入维度: Jobs * 3 (Ptr, Ready, Priority)
         self.input_size = len(problem.jobs) * 3
@@ -171,11 +172,13 @@ class NeuroevolutionSolver(BaseSolver):
         real_best_makespan = float("inf")
         real_best_solution = None
         history = []
+        # Every parameter is overwritten for each candidate. One scratch network
+        # preserves the immutable template without copying it population*generation times.
+        net = deepcopy(self.model_template)
 
         for gen in range(self.generations):
             scored = []
             for flat_params in population:
-                net = deepcopy(self.model_template)
                 net.set_flat_params(flat_params.to(self.device))
 
                 # 评估：返回序列、综合Fitness(含优先级)、真实Makespan

@@ -393,6 +393,7 @@
           <el-checkbox v-model="useAsyncRun" style="margin-bottom: 8px">异步计算（大规模算例推荐，避免页面超时）</el-checkbox>
           <el-checkbox v-model="enforceMaterial" style="margin-bottom: 8px">启用物料约束（按优先级推迟缺料工单开工）</el-checkbox>
           <el-button type="primary" :loading="store.computing" :disabled="runDisabled" style="width:100%" @click="run">开始排程计算</el-button>
+          <div v-if="store.computing && runProgress" class="run-progress" role="status">{{runProgress}}</div>
         </div>
       </el-card>
     </el-col>
@@ -481,6 +482,7 @@ const customJobs = ref([
 ])
 
 const useAsyncRun = ref(true)
+const runProgress=ref('')
 const enforceMaterial = ref(true)
 const materialCatalog = ref([])
 const materialCheckDialogVisible = ref(false)
@@ -1216,7 +1218,8 @@ async function fetchBenchmarks() {
 }
 
 async function pollAsyncRun(taskId) {
-  for (let i = 0; i < 600; i += 1) {
+  const deadline=performance.now()+30*60*1000
+  for (let i = 0; performance.now()<deadline; i += 1) {
     if (i > 0) await new Promise((r) => setTimeout(r, 1000))
     let statusData
     try {
@@ -1229,13 +1232,15 @@ async function pollAsyncRun(taskId) {
       throw e
     }
     if (statusData?.status === 'failed') throw new Error(statusData.error || '异步排程失败')
+    const completed=statusData?.completed_solvers || 0,total=statusData?.total_solvers || selectedSolvers.value.length
+    runProgress.value=statusData?.current_solver ? `正在计算：${statusData.current_solver} · 已完成 ${completed}/${total}` : statusData?.status==='pending' ? '等待计算…' : `已完成 ${completed}/${total}，正在整理结果…`
     if (statusData?.status === 'completed') {
       const { data: resultData } = await api.get(`/api/run/result/${taskId}`)
       if (resultData?.error) throw new Error(resultData.error)
       return resultData
     }
   }
-  throw new Error('异步排程超时，请稍后重试')
+  throw new Error('等待已超过30分钟，后台任务可能仍在计算，请勿重复提交')
 }
 
 async function postRun(payload) {
@@ -1266,6 +1271,7 @@ async function postRunMaybeAsync(payload) {
 
 async function run() {
   store.computing = true
+  runProgress.value='正在提交计算…'
   try {
     const payload = {
       solvers: selectedSolvers.value,
@@ -1313,6 +1319,7 @@ async function run() {
     ElMessage.error(`计算失败: ${detail || e?.message || e}${hint}`)
   } finally {
     store.computing = false
+    runProgress.value=''
   }
 }
 
@@ -1408,6 +1415,7 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.run-progress { margin-top:10px;color:#606266;font-size:12px;line-height:1.6 }
 .row { display:flex; align-items:center; gap: 12px; }
 .h { font-weight: 700; }
 .spacer { flex: 1; }

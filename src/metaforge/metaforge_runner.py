@@ -39,4 +39,10 @@ def run_solver(solver_name, problem, track_schedule=True, dynamic_events=None, *
     if isinstance(raw, dict):
         raw.setdefault("solver_id", solver_id)
         raw.setdefault("optimization_mode", spec.optimization_mode)
+        if hasattr(solver, 'device'):
+            import torch
+            raw['execution'] = {'device':str(solver.device),'cpu_threads':torch.get_num_threads()}
+            for field in ('episodes','generations','pop_size'):
+                if hasattr(solver,field):raw['execution'][field]=getattr(solver,field)
+            if solver_id=='ppo':raw['execution']['training_episodes']=int(solver.episodes*.7)
     return raw
